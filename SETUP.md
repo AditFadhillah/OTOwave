@@ -2,6 +2,8 @@
 
 How to start a testing session on the Windows machine using the `Pixel_10` Android emulator.
 
+Commands are written for **PowerShell** (`PS C:\...>`). Open PowerShell in the project folder. For cmd, use the `%VAR%` form shown in step 2.
+
 ## Prerequisites
 
 - Node.js 22.11 or newer (`node -v`)
@@ -21,9 +23,19 @@ npm install
 
 Use `-no-snapshot-load`. Without it, the emulator restores an old save state and may show a previous app instead of the current build.
 
+PowerShell:
+
 ```powershell
 & "$env:LOCALAPPDATA\Android\Sdk\emulator\emulator.exe" -avd Pixel_10 -no-snapshot-load
 ```
+
+Command Prompt (cmd.exe):
+
+```bat
+"%LOCALAPPDATA%\Android\Sdk\emulator\emulator.exe" -avd Pixel_10 -no-snapshot-load
+```
+
+Running the PowerShell line in cmd gives `& was unexpected at this time.` Check your prompt: `PS C:\...>` is PowerShell and `C:\...>` is cmd.
 
 Wait until the home screen appears. The "device offline" messages during boot are normal.
 
