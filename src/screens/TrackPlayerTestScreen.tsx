@@ -43,7 +43,13 @@ export default function TrackPlayerTestScreen() {
         <Button title="Load and play" onPress={loadAndPlay} />
         <Button title="Play" onPress={() => TrackPlayer.play()} />
         <Button title="Pause" onPress={() => TrackPlayer.pause()} />
-        <Button title="Stop" onPress={() => TrackPlayer.stop()} />
+        <Button
+          title="Reset"
+          onPress={async () => {
+            await TrackPlayer.pause();
+            await TrackPlayer.seekTo(0);
+          }}
+        />
         <Button
           title="Seek +15s"
           onPress={async () => {
