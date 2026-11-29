@@ -24,8 +24,8 @@ export async function setupPlayer(): Promise<void> {
       Capability.JumpForward,
       Capability.Stop,
     ],
-    backwardJumpInterval: 15,
-    forwardJumpInterval: 30,
+    backwardJumpInterval: 10,
+    forwardJumpInterval: 10,
     android: {
       appKilledPlaybackBehavior:
         AppKilledPlaybackBehavior.StopPlaybackAndRemoveNotification,
