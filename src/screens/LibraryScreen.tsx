@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react';
 import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { playItems } from '../services/playerController';
 import { pickLocalAudio } from '../services/localImport';
 import { useUserLibraryStore } from '../store/useUserLibraryStore';
 import { useLibraryStore } from '../store/useLibraryStore';
 import { useLibraryItems } from '../hooks/useLibraryItems';
 import { TrackRow } from '../components/TrackRow';
-import type { LibraryFilter } from '../navigation/types';
+import type { LibraryFilter, RootStackParamList } from '../navigation/types';
 import type { AudioCategory } from '../types/audio';
 import { colors } from '../theme';
 
@@ -24,6 +26,7 @@ const IMPORT_CATEGORIES: { value: AudioCategory; label: string }[] = [
 ];
 
 export function LibraryScreen() {
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [filter, setFilter] = useState<LibraryFilter>('all');
   const [importing, setImporting] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
@@ -92,8 +95,14 @@ export function LibraryScreen() {
             item={item}
             resumeAt={positions[item.id]}
             onPress={() => playItems(items, index)}
+            onEdit={() => navigation.navigate('EditItem', { id: item.id })}
           />
         )}
+        ListEmptyComponent={
+          <Text style={styles.empty}>
+            No audio yet. Tap "Add audio file from device" to import a file.
+          </Text>
+        }
       />
     </View>
   );
@@ -149,5 +158,9 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     paddingHorizontal: 16,
     marginBottom: 8,
+  },
+  empty: {
+    color: colors.textMuted,
+    padding: 16,
   },
 });

@@ -45,7 +45,7 @@ export async function pickLocalAudio(category: AudioCategory): Promise<AudioItem
       id: `local-${timestamp}-${index}`,
       url: copy.localUri,
       title: name.replace(/\.[^.]+$/, ''),
-      artist: 'Local file',
+      artist: '',
       duration: 0,
       category,
     });

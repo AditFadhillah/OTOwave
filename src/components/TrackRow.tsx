@@ -9,9 +9,11 @@ interface Props {
   item: AudioItem;
   resumeAt?: number;
   onPress: () => void;
+  onEdit?: () => void;
 }
 
-export function TrackRow({ item, resumeAt, onPress }: Props) {
+export function TrackRow({ item, resumeAt, onPress, onEdit }: Props) {
+  const subtitle = [item.artist, item.album].filter(Boolean).join(' · ');
   return (
     <View style={styles.row}>
       <Pressable
@@ -22,15 +24,25 @@ export function TrackRow({ item, resumeAt, onPress }: Props) {
           <Text style={styles.title} numberOfLines={1}>
             {item.title}
           </Text>
-          <Text style={styles.subtitle} numberOfLines={1}>
-            {item.artist}
-            {item.album ? ` · ${item.album}` : ''}
-          </Text>
+          {subtitle ? (
+            <Text style={styles.subtitle} numberOfLines={1}>
+              {subtitle}
+            </Text>
+          ) : null}
         </View>
         {resumeAt && resumeAt > 0 ? (
           <Text style={styles.resume}>{formatTime(resumeAt)}</Text>
         ) : null}
       </Pressable>
+      {onEdit ? (
+        <Pressable
+          onPress={onEdit}
+          hitSlop={8}
+          style={styles.textButton}
+          accessibilityLabel={`Edit ${item.title}`}>
+          <Text style={styles.textButtonLabel}>Edit</Text>
+        </Pressable>
+      ) : null}
       <Pressable
         onPress={() => addToQueue(item)}
         hitSlop={8}
@@ -58,6 +70,15 @@ const styles = StyleSheet.create({
   },
   pressed: {
     backgroundColor: colors.surfaceAlt,
+  },
+  textButton: {
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+  },
+  textButtonLabel: {
+    color: colors.accent,
+    fontSize: 13,
+    fontWeight: '600',
   },
   addButton: {
     width: 40,

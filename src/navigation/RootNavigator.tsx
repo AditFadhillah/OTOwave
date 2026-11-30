@@ -8,6 +8,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { View } from 'react-native';
 import { PlayerDock } from '../components/PlayerDock';
 import { HomeIcon, LibraryIcon } from '../components/icons';
+import { EditItemScreen } from '../screens/EditItemScreen';
 import { FullPlayerScreen } from '../screens/FullPlayerScreen';
 import { HomeScreen } from '../screens/HomeScreen';
 import { LibraryScreen } from '../screens/LibraryScreen';
@@ -79,6 +80,16 @@ export function RootNavigator() {
           options={{
             presentation: 'modal',
             title: 'Now playing',
+            headerStyle: { backgroundColor: colors.surface },
+            headerTintColor: colors.text,
+          }}
+        />
+        <Stack.Screen
+          name="EditItem"
+          component={EditItemScreen}
+          options={{
+            presentation: 'modal',
+            title: 'Edit audio',
             headerStyle: { backgroundColor: colors.surface },
             headerTintColor: colors.text,
           }}
