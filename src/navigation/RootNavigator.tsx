@@ -6,7 +6,7 @@ import {
 } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { View } from 'react-native';
-import { MiniPlayer } from '../components/MiniPlayer';
+import { PlayerDock } from '../components/PlayerDock';
 import { HomeIcon, LibraryIcon } from '../components/icons';
 import { FullPlayerScreen } from '../screens/FullPlayerScreen';
 import { HomeScreen } from '../screens/HomeScreen';
@@ -28,7 +28,7 @@ const renderLibraryIcon = ({ color, size }: { color: string; size: number }) => 
 function TabBarWithMiniPlayer(props: BottomTabBarProps) {
   return (
     <View>
-      <MiniPlayer />
+      <PlayerDock />
       <BottomTabBar {...props} />
     </View>
   );

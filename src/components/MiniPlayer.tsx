@@ -13,16 +13,18 @@ import {
   skipToPreviousItem,
   togglePlayPause,
 } from '../services/playerController';
+import { useQueueStore } from '../store/useQueueStore';
 import { colors } from '../theme';
 import { NextIcon, PauseIcon, PlayIcon, PreviousIcon } from './icons';
 
 export function MiniPlayer() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const track = useActiveTrack();
+  const queueLength = useQueueStore(s => s.tracks.length);
   const { state } = usePlaybackState();
   const { position, duration } = useProgress(500);
 
-  if (!track) {
+  if (!track && queueLength === 0) {
     return null;
   }
 
@@ -38,10 +40,10 @@ export function MiniPlayer() {
       <View style={styles.row}>
         <View style={styles.info}>
           <Text style={styles.title} numberOfLines={1}>
-            {track.title ?? ''}
+            {track ? track.title ?? '' : 'Queue ready'}
           </Text>
           <Text style={styles.artist} numberOfLines={1}>
-            {track.artist ?? ''}
+            {track ? track.artist ?? '' : `${queueLength} in queue, tap play`}
           </Text>
         </View>
         <Pressable

@@ -1,9 +1,15 @@
 import TrackPlayer, { RepeatMode, State, type Track } from 'react-native-track-player';
 import { AudioItem } from '../types/audio';
 import { useLibraryStore } from '../store/useLibraryStore';
+import { useQueueStore } from '../store/useQueueStore';
 import { RepeatSetting, usePlayerStore } from '../store/usePlayerStore';
 
 export const JUMP_SECONDS = 10;
+
+export async function refreshQueue(): Promise<void> {
+  useQueueStore.getState().setTracks(await TrackPlayer.getQueue());
+}
+
 
 const REPEAT_MODES: Record<RepeatSetting, RepeatMode> = {
   off: RepeatMode.Off,
@@ -54,16 +60,25 @@ export async function playItems(
   await TrackPlayer.setRepeatMode(REPEAT_MODES[repeat]);
   await TrackPlayer.skip(0, resumeAt);
   await TrackPlayer.play();
+  await refreshQueue();
 }
 
 export async function togglePlayPause(): Promise<void> {
   const { state } = await TrackPlayer.getPlaybackState();
   if (state === State.Playing || state === State.Buffering) {
     await TrackPlayer.pause();
-  } else {
-    await TrackPlayer.play();
+    return;
   }
+  // Queued tracks exist but none is active yet (e.g. after adding from idle).
+  if ((await TrackPlayer.getActiveTrackIndex()) === undefined) {
+    if ((await TrackPlayer.getQueue()).length === 0) {
+      return;
+    }
+    await TrackPlayer.skip(0);
+  }
+  await TrackPlayer.play();
 }
+
 
 export function jumpBy(seconds: number): Promise<void> {
   return TrackPlayer.seekBy(seconds);
@@ -81,7 +96,24 @@ export async function setRepeatSetting(repeat: RepeatSetting): Promise<void> {
 
 export async function addToQueue(item: AudioItem): Promise<void> {
   await TrackPlayer.add(toTrack(item));
+  await refreshQueue();
 }
+
+export async function removeFromQueue(index: number): Promise<void> {
+  await TrackPlayer.remove(index);
+  await refreshQueue();
+}
+
+export async function clearQueue(): Promise<void> {
+  await TrackPlayer.reset();
+  await refreshQueue();
+}
+
+export async function playQueueIndex(index: number): Promise<void> {
+  await TrackPlayer.skip(index);
+  await TrackPlayer.play();
+}
+
 
 export async function skipToNextItem(): Promise<void> {
   const [index, queue] = await Promise.all([
