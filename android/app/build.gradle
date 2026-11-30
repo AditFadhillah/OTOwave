@@ -78,6 +78,12 @@ android {
     compileSdk rootProject.ext.compileSdkVersion
 
     namespace "com.aditfadhillah.otowave"
+    // Keep CMake's intermediate files on a short path; Windows' 260-char limit breaks the deep default .cxx path.
+    externalNativeBuild {
+        cmake {
+            buildStagingDirectory "${System.getenv('SystemDrive') ?: 'C:'}/otw-cxx"
+        }
+    }
     defaultConfig {
         applicationId "com.aditfadhillah.otowave"
         minSdkVersion rootProject.ext.minSdkVersion

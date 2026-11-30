@@ -32,7 +32,11 @@ local.properties
 *.hprof
 .cxx/
 *.keystore
+*.jks
 !debug.keystore
+.env
+.env.*
+!.env.example
 .kotlin/
 
 # node.js

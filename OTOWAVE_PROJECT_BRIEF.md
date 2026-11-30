@@ -128,10 +128,8 @@ export interface AudioItem {
 3. On load, seek to saved position before playing
 4. Implement sleep timer (gradual volume reduction → pause)
 
-### Phase 5: Offline Downloads (Phase 2)
-1. Use `FileSystem.createDownloadResumable()` for remote audio files
-2. Store local `file://` URI in `useLibraryStore`
-3. Toggle between remote/local playback based on `isDownloaded`
+### Phase 5: Offline Downloads — Dropped
+Dropped by decision: the app uses local files only (no remote audio or downloads). Local file management (edit metadata, change category, remove from app) is covered in Phase 2–4 work.
 
 ---
 
@@ -144,7 +142,6 @@ export interface AudioItem {
 - ✅ Category-aware UI (music vs podcast vs audiobook)
 
 **Save for Later:**
-- Downloads & offline mode
 - Sleep timer
 - Advanced playback speed
 - Cloud sync
