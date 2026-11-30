@@ -1,0 +1,32 @@
+import { useCallback, useEffect } from 'react';
+import TrackPlayer, { State, usePlaybackState } from 'react-native-track-player';
+import { useLibraryStore } from '../store/useLibraryStore';
+
+const SAVE_INTERVAL_MS = 5000;
+
+// Saves the playback position every few seconds and whenever playback pauses or stops.
+export function usePersistPosition(): void {
+  const setPosition = useLibraryStore(s => s.setPosition);
+  const { state } = usePlaybackState();
+
+  const save = useCallback(async () => {
+    const track = await TrackPlayer.getActiveTrack();
+    if (!track?.id) {
+      return;
+    }
+    const { position, duration } = await TrackPlayer.getProgress();
+    const atEnd = duration > 0 && position >= duration - 1;
+    setPosition(track.id, atEnd ? 0 : position);
+  }, [setPosition]);
+
+  useEffect(() => {
+    const id = setInterval(save, SAVE_INTERVAL_MS);
+    return () => clearInterval(id);
+  }, [save]);
+
+  useEffect(() => {
+    if (state === State.Paused || state === State.Stopped) {
+      save();
+    }
+  }, [state, save]);
+}

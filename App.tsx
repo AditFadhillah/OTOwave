@@ -5,47 +5,49 @@
  * @format
  */
 
-import { useEffect } from 'react';
-import { StatusBar, StyleSheet, useColorScheme, View } from 'react-native';
-import {
-  SafeAreaProvider,
-  useSafeAreaInsets,
-} from 'react-native-safe-area-context';
+import { useEffect, useState } from 'react';
+import { StatusBar, StyleSheet, View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { RootNavigator } from './src/navigation/RootNavigator';
+import { usePersistPosition } from './src/hooks/usePersistPosition';
+import { useSleepTimer } from './src/hooks/useSleepTimer';
 import { setupPlayer } from './src/services/PlaybackService';
-import TrackPlayerTestScreen from './src/screens/TrackPlayerTestScreen';
+import { colors } from './src/theme';
+
+function PlaybackMonitor() {
+  usePersistPosition();
+  useSleepTimer();
+  return null;
+}
 
 function App() {
-  const isDarkMode = useColorScheme() === 'dark';
+  const [playerReady, setPlayerReady] = useState(false);
 
+  // Children run their effects before the parent's, so nothing that touches
+  // TrackPlayer may mount until setupPlayer has resolved.
   useEffect(() => {
-    setupPlayer();
+    setupPlayer().then(() => setPlayerReady(true));
   }, []);
 
   return (
     <SafeAreaProvider>
-      <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
-      <AppContent />
+      <StatusBar barStyle="light-content" />
+      <View style={styles.container}>
+        {playerReady && (
+          <>
+            <PlaybackMonitor />
+            <RootNavigator />
+          </>
+        )}
+      </View>
     </SafeAreaProvider>
-  );
-}
-
-function AppContent() {
-  const safeAreaInsets = useSafeAreaInsets();
-
-  return (
-    <View
-      style={[
-        styles.container,
-        {paddingTop: safeAreaInsets.top, paddingBottom: safeAreaInsets.bottom},
-      ]}>
-      <TrackPlayerTestScreen />
-    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: colors.background,
   },
 });
 
