@@ -13,6 +13,7 @@ interface QueueState {
   add: (item: AudioItem) => void;
   removeAt: (index: number) => void;
   removeById: (id: string) => void;
+  setItems: (items: AudioItem[]) => void;
   clear: () => void;
   shuffle: () => void;
   takeNext: (repeatPlaylist: boolean) => AudioItem | undefined;
@@ -42,6 +43,7 @@ export const useQueueStore = create<QueueState>()(
           items: state.items.filter(item => item.id !== id),
           cycle: state.cycle.filter(item => item.id !== id),
         })),
+      setItems: items => set({ items, cycle: [] }),
       clear: () => set({ items: [], cycle: [] }),
       shuffle: () => set(state => ({ items: shuffled(state.items) })),
       takeNext: repeatPlaylist => {

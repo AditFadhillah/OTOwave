@@ -1,8 +1,9 @@
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { addToQueue } from '../services/playerController';
 import { AudioItem } from '../types/audio';
 import { colors } from '../theme';
 import { formatTime } from '../utils/formatTime';
+import { AddToSheet } from './AddToSheet';
 import { PlusIcon } from './icons';
 
 interface Props {
@@ -13,6 +14,7 @@ interface Props {
 }
 
 export function TrackRow({ item, resumeAt, onPress, onEdit }: Props) {
+  const [sheetOpen, setSheetOpen] = useState(false);
   const subtitle = [item.artist, item.album].filter(Boolean).join(' · ');
   return (
     <View style={styles.row}>
@@ -44,12 +46,13 @@ export function TrackRow({ item, resumeAt, onPress, onEdit }: Props) {
         </Pressable>
       ) : null}
       <Pressable
-        onPress={() => addToQueue(item)}
+        onPress={() => setSheetOpen(true)}
         hitSlop={8}
         style={styles.addButton}
-        accessibilityLabel={`Add ${item.title} to queue`}>
+        accessibilityLabel={`Add ${item.title} to queue or playlist`}>
         <PlusIcon color={colors.textMuted} />
       </Pressable>
+      <AddToSheet item={sheetOpen ? item : null} onClose={() => setSheetOpen(false)} />
     </View>
   );
 }

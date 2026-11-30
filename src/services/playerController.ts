@@ -35,6 +35,26 @@ export function playItem(item: AudioItem): Promise<void> {
   return loadAndPlay(item);
 }
 
+// Playing a playlist replaces the queue with its tracks, then starts the first one.
+export async function playPlaylist(items: AudioItem[], shuffle: boolean): Promise<void> {
+  const ordered = shuffle ? shuffleItems(items) : items;
+  const [first, ...rest] = ordered;
+  if (!first) {
+    return;
+  }
+  useQueueStore.getState().setItems(rest);
+  await loadAndPlay(first);
+}
+
+function shuffleItems(items: AudioItem[]): AudioItem[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
 // Starts the next queued track. Returns false when the queue is empty.
 export async function playNextFromQueue(): Promise<boolean> {
   const repeatPlaylist = usePlayerStore.getState().repeat === 'playlist';

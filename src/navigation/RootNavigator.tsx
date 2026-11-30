@@ -7,11 +7,13 @@ import {
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { View } from 'react-native';
 import { PlayerDock } from '../components/PlayerDock';
-import { HomeIcon, LibraryIcon } from '../components/icons';
+import { HomeIcon, LibraryIcon, PlaylistIcon } from '../components/icons';
 import { EditItemScreen } from '../screens/EditItemScreen';
 import { FullPlayerScreen } from '../screens/FullPlayerScreen';
 import { HomeScreen } from '../screens/HomeScreen';
 import { LibraryScreen } from '../screens/LibraryScreen';
+import { PlaylistDetailScreen } from '../screens/PlaylistDetailScreen';
+import { PlaylistsScreen } from '../screens/PlaylistsScreen';
 import { colors } from '../theme';
 import type { RootStackParamList, TabParamList } from './types';
 
@@ -24,6 +26,10 @@ const renderHomeIcon = ({ color, size }: { color: string; size: number }) => (
 
 const renderLibraryIcon = ({ color, size }: { color: string; size: number }) => (
   <LibraryIcon color={color} size={size} />
+);
+
+const renderPlaylistIcon = ({ color, size }: { color: string; size: number }) => (
+  <PlaylistIcon color={color} size={size} />
 );
 
 function TabBarWithMiniPlayer(props: BottomTabBarProps) {
@@ -60,7 +66,14 @@ function Tabs() {
           tabBarIcon: renderLibraryIcon,
         }}
       />
-    </Tab.Navigator>
+      <Tab.Screen
+        name="Playlists"
+        component={PlaylistsScreen}
+        options={{
+          tabBarIcon: renderPlaylistIcon,
+        }}
+      />
+      </Tab.Navigator>
   );
 }
 
@@ -94,7 +107,17 @@ export function RootNavigator() {
             headerTintColor: colors.text,
           }}
         />
+        <Stack.Screen
+          name="PlaylistDetail"
+          component={PlaylistDetailScreen}
+          options={{
+            title: 'Playlist',
+            headerStyle: { backgroundColor: colors.surface },
+            headerTintColor: colors.text,
+          }}
+        />
       </Stack.Navigator>
+
     </NavigationContainer>
   );
 }

@@ -24,6 +24,25 @@ export function LibraryIcon({ size = 24, color }: IconProps) {
   );
 }
 
+export function PlaylistIcon({ size = 24, color }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Rect x={3} y={5} width={13} height={2.2} rx={1} fill={color} />
+      <Rect x={3} y={10} width={13} height={2.2} rx={1} fill={color} />
+      <Rect x={3} y={15} width={8} height={2.2} rx={1} fill={color} />
+      <Path d="M18 13v7.5l4-2.2-4-2.3z" fill={color} />
+    </Svg>
+  );
+}
+
+export function CheckIcon({ size = 18, color }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M4 12.5l5 5L20 6.5" stroke={color} strokeWidth={2.5} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+}
+
 export function PreviousIcon({ size = 20, color }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
