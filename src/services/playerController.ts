@@ -106,11 +106,13 @@ export function addToQueue(item: AudioItem): void {
   useQueueStore.getState().add(item);
 }
 
-// With nothing queued or loaded, "+" plays the track. Otherwise it only appends and never touches the running track.
+// With an empty queue and nothing playing (none loaded, paused, or stopped), "+" plays the tapped track.
+// Otherwise it only appends and never touches the running track.
 export async function addToQueueOrPlay(item: AudioItem): Promise<void> {
   const queueEmpty = useQueueStore.getState().items.length === 0;
-  const nothingLoaded = (await TrackPlayer.getActiveTrackIndex()) === undefined;
-  if (queueEmpty && nothingLoaded) {
+  const { state } = await TrackPlayer.getPlaybackState();
+  const isPlaying = state === State.Playing || state === State.Buffering;
+  if (queueEmpty && !isPlaying) {
     await playItem(item);
     return;
   }
