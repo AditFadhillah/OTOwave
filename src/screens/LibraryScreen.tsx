@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { playItems } from '../services/playerController';
+import { playItem } from '../services/playerController';
 import { pickLocalAudio } from '../services/localImport';
 import { useUserLibraryStore } from '../store/useUserLibraryStore';
 import { useLibraryStore } from '../store/useLibraryStore';
@@ -90,11 +90,11 @@ export function LibraryScreen() {
       <FlatList
         data={items}
         keyExtractor={item => item.id}
-        renderItem={({ item, index }) => (
+        renderItem={({ item }) => (
           <TrackRow
             item={item}
             resumeAt={positions[item.id]}
-            onPress={() => playItems(items, index)}
+            onPress={() => playItem(item)}
             onEdit={() => navigation.navigate('EditItem', { id: item.id })}
           />
         )}

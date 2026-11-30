@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View, FlatList } from 'react-native';
 import { useLibraryItems } from '../hooks/useLibraryItems';
-import { playItems } from '../services/playerController';
+import { playItem } from '../services/playerController';
 import { useLibraryStore } from '../store/useLibraryStore';
 import { TrackRow } from '../components/TrackRow';
 import { colors } from '../theme';
@@ -20,7 +20,7 @@ export function HomeScreen() {
           <TrackRow
             item={item}
             resumeAt={positions[item.id]}
-            onPress={() => playItems(inProgress, inProgress.indexOf(item))}
+            onPress={() => playItem(item)}
           />
         )}
         ListEmptyComponent={

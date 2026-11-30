@@ -14,7 +14,7 @@ import { RepeatSetting, usePlayerStore } from '../store/usePlayerStore';
 import { colors } from '../theme';
 import { formatTime } from '../utils/formatTime';
 
-const REPEAT_CYCLE: RepeatSetting[] = ['off', 'queue', 'track'];
+const REPEAT_CYCLE: RepeatSetting[] = ['off', 'playlist'];
 const SLEEP_OPTIONS_MINUTES = [15, 30, 60];
 
 export function FullPlayerScreen() {

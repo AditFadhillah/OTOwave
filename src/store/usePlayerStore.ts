@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-export type RepeatSetting = 'off' | 'queue' | 'track';
+export type RepeatSetting = 'off' | 'playlist';
 
 interface PlayerState {
   rate: number;

@@ -13,8 +13,7 @@ export async function refreshQueue(): Promise<void> {
 
 const REPEAT_MODES: Record<RepeatSetting, RepeatMode> = {
   off: RepeatMode.Off,
-  queue: RepeatMode.Queue,
-  track: RepeatMode.Track,
+  playlist: RepeatMode.Queue,
 };
 
 function toTrack(item: AudioItem): Track {
@@ -29,33 +28,14 @@ function toTrack(item: AudioItem): Track {
   };
 }
 
-function shuffled<T>(items: T[]): T[] {
-  const copy = [...items];
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
-}
-
-// Shuffle applies when the queue is built, not mid-playback.
-export async function playItems(
-  items: AudioItem[],
-  startIndex: number,
-): Promise<void> {
-  const start = items[startIndex];
-  if (!start) {
-    return;
-  }
-
-  const { rate, shuffle, repeat } = usePlayerStore.getState();
-  const queue = shuffle
-    ? [start, ...shuffled(items.filter((_, i) => i !== startIndex))]
-    : items.slice(startIndex);
-  const resumeAt = useLibraryStore.getState().positions[start.id] ?? 0;
+// Plays only this item. The queue is never built from a list; it is only
+// changed by addToQueue (the "+" button).
+export async function playItem(item: AudioItem): Promise<void> {
+  const { rate, repeat } = usePlayerStore.getState();
+  const resumeAt = useLibraryStore.getState().positions[item.id] ?? 0;
 
   await TrackPlayer.reset();
-  await TrackPlayer.add(queue.map(toTrack));
+  await TrackPlayer.add(toTrack(item));
   await TrackPlayer.setRate(rate);
   await TrackPlayer.setRepeatMode(REPEAT_MODES[repeat]);
   await TrackPlayer.skip(0, resumeAt);
