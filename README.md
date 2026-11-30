@@ -26,32 +26,22 @@ OTOwave is an offline audio player for Android. It plays audio files stored on t
 
 ## Architecture
 
-```
- +-------------------------------+
- |  Screens and components       |   Home, Library, Playlists, FullPlayer,
- |  (src/screens, src/components)|   PlaylistDetail, EditItem, MiniPlayer, QueuePanel
- +---------------+---------------+
-                 | read state, call actions
- +---------------v---------------+
- |  Zustand stores (src/store)   |   library, player, queue, playlists, user library
- +---------------+---------------+
-                 | persisted via
- +---------------v---------------+
- |  MMKV (src/storage/mmkv.ts)   |
- +-------------------------------+
+```mermaid
+flowchart TD
+    UI["Screens and components<br/>Home, Library, Playlists, FullPlayer,<br/>PlaylistDetail, EditItem, MiniPlayer, QueuePanel"]
+    Stores["Zustand stores<br/>library, player, queue, playlists, user library"]
+    MMKV["MMKV storage<br/>src/storage/mmkv.ts"]
+    Controller["playerController.ts<br/>Play, queue and playlist decisions"]
+    RNTP["react-native-track-player<br/>Native player, holds the playing track"]
+    Service["PlaybackService.ts<br/>Lock screen and notification events"]
 
- +-------------------------------+
- |  playerController.ts          |   Single place for play, queue and playlist decisions
- +---------------+---------------+
-                 | calls
- +---------------v---------------+
- |  react-native-track-player    |   Native player; holds only the track that is playing
- +---------------+---------------+
-                 | events (remote controls, queue ended)
- +---------------v---------------+
- |  PlaybackService.ts           |   Lock screen and notification handlers,
- |                               |   PlaybackQueueEnded hands off to the JS queue
- +-------------------------------+
+    UI -->|read state, call actions| Stores
+    Stores -->|persisted via| MMKV
+    UI -->|play, queue actions| Controller
+    Controller -->|reads and writes| Stores
+    Controller -->|calls| RNTP
+    RNTP -->|remote and queue-ended events| Service
+    Service -->|PlaybackQueueEnded starts next track| Controller
 ```
 
 Key points:
