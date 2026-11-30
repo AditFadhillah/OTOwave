@@ -4,19 +4,20 @@ import { useNavigation, useRoute, type RouteProp } from '@react-navigation/nativ
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { usePlaylistStore } from '../store/usePlaylistStore';
 import { useUserLibraryStore } from '../store/useUserLibraryStore';
+import { useLibraryStore } from '../store/useLibraryStore';
 import { playItem, playPlaylist } from '../services/playerController';
 import type { RootStackParamList } from '../navigation/types';
 import type { AudioItem } from '../types/audio';
-import { CloseIcon } from '../components/icons';
+import { TrackRow } from '../components/TrackRow';
 import { colors } from '../theme';
 
 export function PlaylistDetailScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { params } = useRoute<RouteProp<RootStackParamList, 'PlaylistDetail'>>();
   const playlist = usePlaylistStore(s => s.playlists.find(p => p.id === params.id));
-  const removeTrack = usePlaylistStore(s => s.removeItem);
   const deletePlaylist = usePlaylistStore(s => s.deletePlaylist);
   const libraryItems = useUserLibraryStore(s => s.items);
+  const positions = useLibraryStore(s => s.positions);
 
   const name = playlist?.name;
   useEffect(() => {
@@ -74,25 +75,12 @@ export function PlaylistDetailScreen() {
           </Text>
         }
         renderItem={({ item }) => (
-          <View style={styles.row}>
-            <Pressable onPress={() => playItem(item)} style={styles.info}>
-              <Text style={styles.title} numberOfLines={1}>
-                {item.title}
-              </Text>
-              {item.artist ? (
-                <Text style={styles.subtitle} numberOfLines={1}>
-                  {item.artist}
-                </Text>
-              ) : null}
-            </Pressable>
-            <Pressable
-              onPress={() => removeTrack(params.id, item.id)}
-              hitSlop={8}
-              style={styles.removeButton}
-              accessibilityLabel={`Remove ${item.title} from playlist`}>
-              <CloseIcon color={colors.textMuted} />
-            </Pressable>
-          </View>
+          <TrackRow
+            item={item}
+            resumeAt={positions[item.id]}
+            onPress={() => playItem(item)}
+            onEdit={() => navigation.navigate('EditItem', { id: item.id })}
+          />
         )}
         ListFooterComponent={
           <Pressable onPress={confirmDelete} style={styles.deleteButton}>
@@ -144,32 +132,6 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     textAlign: 'center',
     padding: 24,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingLeft: 16,
-    paddingRight: 8,
-    paddingVertical: 12,
-  },
-  info: {
-    flex: 1,
-  },
-  title: {
-    color: colors.text,
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  subtitle: {
-    color: colors.textMuted,
-    fontSize: 13,
-    marginTop: 2,
-  },
-  removeButton: {
-    width: 40,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   deleteButton: {
     margin: 16,
