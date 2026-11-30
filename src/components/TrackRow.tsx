@@ -1,7 +1,9 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { addToQueue } from '../services/playerController';
 import { AudioItem } from '../types/audio';
 import { colors } from '../theme';
 import { formatTime } from '../utils/formatTime';
+import { PlusIcon } from './icons';
 
 interface Props {
   item: AudioItem;
@@ -11,23 +13,32 @@ interface Props {
 
 export function TrackRow({ item, resumeAt, onPress }: Props) {
   return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-      accessibilityRole="button">
-      <View style={styles.info}>
-        <Text style={styles.title} numberOfLines={1}>
-          {item.title}
-        </Text>
-        <Text style={styles.subtitle} numberOfLines={1}>
-          {item.artist}
-          {item.album ? ` · ${item.album}` : ''}
-        </Text>
-      </View>
-      {resumeAt && resumeAt > 0 ? (
-        <Text style={styles.resume}>{formatTime(resumeAt)}</Text>
-      ) : null}
-    </Pressable>
+    <View style={styles.row}>
+      <Pressable
+        onPress={onPress}
+        style={({ pressed }) => [styles.main, pressed && styles.pressed]}
+        accessibilityRole="button">
+        <View style={styles.info}>
+          <Text style={styles.title} numberOfLines={1}>
+            {item.title}
+          </Text>
+          <Text style={styles.subtitle} numberOfLines={1}>
+            {item.artist}
+            {item.album ? ` · ${item.album}` : ''}
+          </Text>
+        </View>
+        {resumeAt && resumeAt > 0 ? (
+          <Text style={styles.resume}>{formatTime(resumeAt)}</Text>
+        ) : null}
+      </Pressable>
+      <Pressable
+        onPress={() => addToQueue(item)}
+        hitSlop={8}
+        style={styles.addButton}
+        accessibilityLabel={`Add ${item.title} to queue`}>
+        <PlusIcon color={colors.textMuted} />
+      </Pressable>
+    </View>
   );
 }
 
@@ -35,11 +46,25 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
+    paddingRight: 8,
+  },
+  main: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingVertical: 12,
-    paddingHorizontal: 16,
+    paddingLeft: 16,
+    paddingRight: 8,
   },
   pressed: {
     backgroundColor: colors.surfaceAlt,
+  },
+  addButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   info: {
     flex: 1,

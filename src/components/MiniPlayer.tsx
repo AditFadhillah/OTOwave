@@ -8,8 +8,13 @@ import {
   useProgress,
 } from 'react-native-track-player';
 import type { RootStackParamList } from '../navigation/types';
-import { togglePlayPause } from '../services/playerController';
+import {
+  skipToNextItem,
+  skipToPreviousItem,
+  togglePlayPause,
+} from '../services/playerController';
 import { colors } from '../theme';
+import { NextIcon, PauseIcon, PlayIcon, PreviousIcon } from './icons';
 
 export function MiniPlayer() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -39,8 +44,30 @@ export function MiniPlayer() {
             {track.artist ?? ''}
           </Text>
         </View>
-        <Pressable onPress={togglePlayPause} hitSlop={8} style={styles.button}>
-          <Text style={styles.buttonText}>{isPlaying ? 'Pause' : 'Play'}</Text>
+        <Pressable
+          onPress={skipToPreviousItem}
+          hitSlop={8}
+          style={styles.iconButton}
+          accessibilityLabel="Previous">
+          <PreviousIcon color={colors.text} />
+        </Pressable>
+        <Pressable
+          onPress={togglePlayPause}
+          hitSlop={8}
+          style={[styles.iconButton, styles.playButton]}
+          accessibilityLabel={isPlaying ? 'Pause' : 'Play'}>
+          {isPlaying ? (
+            <PauseIcon color={colors.background} />
+          ) : (
+            <PlayIcon color={colors.background} />
+          )}
+        </Pressable>
+        <Pressable
+          onPress={skipToNextItem}
+          hitSlop={8}
+          style={styles.iconButton}
+          accessibilityLabel="Next">
+          <NextIcon color={colors.text} />
         </Pressable>
       </View>
     </Pressable>
@@ -60,11 +87,12 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: 16,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
   },
   info: {
     flex: 1,
+    marginRight: 8,
   },
   title: {
     color: colors.text,
@@ -76,14 +104,15 @@ const styles = StyleSheet.create({
     fontSize: 12,
     marginTop: 2,
   },
-  button: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-    backgroundColor: colors.accent,
+  iconButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 4,
   },
-  buttonText: {
-    color: colors.background,
-    fontWeight: '700',
+  playButton: {
+    backgroundColor: colors.accent,
   },
 });

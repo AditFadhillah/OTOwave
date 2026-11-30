@@ -1,5 +1,5 @@
 import { StyleSheet, Text, View, FlatList } from 'react-native';
-import { SAMPLE_LIBRARY } from '../data/sampleLibrary';
+import { useLibraryItems } from '../hooks/useLibraryItems';
 import { playItems } from '../services/playerController';
 import { useLibraryStore } from '../store/useLibraryStore';
 import { TrackRow } from '../components/TrackRow';
@@ -7,7 +7,8 @@ import { colors } from '../theme';
 
 export function HomeScreen() {
   const positions = useLibraryStore(s => s.positions);
-  const inProgress = SAMPLE_LIBRARY.filter(item => (positions[item.id] ?? 0) > 0);
+  const allItems = useLibraryItems();
+  const inProgress = allItems.filter(item => (positions[item.id] ?? 0) > 0);
 
   return (
     <View style={styles.container}>

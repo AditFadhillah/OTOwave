@@ -78,3 +78,26 @@ export async function setRepeatSetting(repeat: RepeatSetting): Promise<void> {
   usePlayerStore.getState().setRepeat(repeat);
   await TrackPlayer.setRepeatMode(REPEAT_MODES[repeat]);
 }
+
+export async function addToQueue(item: AudioItem): Promise<void> {
+  await TrackPlayer.add(toTrack(item));
+}
+
+export async function skipToNextItem(): Promise<void> {
+  const [index, queue] = await Promise.all([
+    TrackPlayer.getActiveTrackIndex(),
+    TrackPlayer.getQueue(),
+  ]);
+  if (index !== undefined && index < queue.length - 1) {
+    await TrackPlayer.skipToNext();
+  }
+}
+
+export async function skipToPreviousItem(): Promise<void> {
+  const index = await TrackPlayer.getActiveTrackIndex();
+  if (index !== undefined && index > 0) {
+    await TrackPlayer.skipToPrevious();
+  } else {
+    await TrackPlayer.seekTo(0);
+  }
+}

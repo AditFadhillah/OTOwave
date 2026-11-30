@@ -1,10 +1,13 @@
 import { useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
-import { SAMPLE_LIBRARY } from '../data/sampleLibrary';
+import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { playItems } from '../services/playerController';
+import { pickLocalAudio } from '../services/localImport';
+import { useUserLibraryStore } from '../store/useUserLibraryStore';
 import { useLibraryStore } from '../store/useLibraryStore';
+import { useLibraryItems } from '../hooks/useLibraryItems';
 import { TrackRow } from '../components/TrackRow';
 import type { LibraryFilter } from '../navigation/types';
+import type { AudioCategory } from '../types/audio';
 import { colors } from '../theme';
 
 const FILTERS: { value: LibraryFilter; label: string }[] = [
@@ -14,17 +17,49 @@ const FILTERS: { value: LibraryFilter; label: string }[] = [
   { value: 'audiobook', label: 'Audiobooks' },
 ];
 
+const IMPORT_CATEGORIES: { value: AudioCategory; label: string }[] = [
+  { value: 'music', label: 'Music' },
+  { value: 'podcast', label: 'Podcast' },
+  { value: 'audiobook', label: 'Audiobook' },
+];
+
 export function LibraryScreen() {
   const [filter, setFilter] = useState<LibraryFilter>('all');
+  const [importing, setImporting] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
   const positions = useLibraryStore(s => s.positions);
+  const addUserItems = useUserLibraryStore(s => s.addItems);
+  const allItems = useLibraryItems();
 
   const items = useMemo(
     () =>
       filter === 'all'
-        ? SAMPLE_LIBRARY
-        : SAMPLE_LIBRARY.filter(item => item.category === filter),
-    [filter],
+        ? allItems
+        : allItems.filter(item => item.category === filter),
+    [allItems, filter],
   );
+
+  async function importFile(category: AudioCategory) {
+    setImporting(true);
+    setImportError(null);
+    try {
+      const added = await pickLocalAudio(category);
+      if (added && added.length > 0) {
+        addUserItems(added);
+      }
+    } catch (error) {
+      setImportError(error instanceof Error ? error.message : 'Could not import the file.');
+    } finally {
+      setImporting(false);
+    }
+  }
+
+  function handleAddFile() {
+    Alert.alert('What kind of audio is this?', undefined, [
+      ...IMPORT_CATEGORIES.map(c => ({ text: c.label, onPress: () => importFile(c.value) })),
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  }
 
   return (
     <View style={styles.container}>
@@ -40,6 +75,15 @@ export function LibraryScreen() {
           </Pressable>
         ))}
       </View>
+      <Pressable
+        onPress={handleAddFile}
+        disabled={importing}
+        style={[styles.addButton, importing && styles.addButtonDisabled]}>
+        <Text style={styles.addButtonText}>
+          {importing ? 'Importing…' : 'Add audio file from device'}
+        </Text>
+      </Pressable>
+      {importError ? <Text style={styles.error}>{importError}</Text> : null}
       <FlatList
         data={items}
         keyExtractor={item => item.id}
@@ -54,6 +98,7 @@ export function LibraryScreen() {
     </View>
   );
 }
+
 
 const styles = StyleSheet.create({
   container: {
@@ -84,5 +129,25 @@ const styles = StyleSheet.create({
   chipTextActive: {
     color: colors.background,
     fontWeight: '700',
+  },
+  addButton: {
+    marginHorizontal: 16,
+    marginBottom: 8,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: colors.surfaceAlt,
+    alignItems: 'center',
+  },
+  addButtonDisabled: {
+    opacity: 0.5,
+  },
+  addButtonText: {
+    color: colors.accent,
+    fontWeight: '600',
+  },
+  error: {
+    color: colors.textMuted,
+    paddingHorizontal: 16,
+    marginBottom: 8,
   },
 });

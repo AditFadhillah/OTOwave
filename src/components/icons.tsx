@@ -1,0 +1,69 @@
+import Svg, { Path, Polygon, Rect } from 'react-native-svg';
+
+interface IconProps {
+  size?: number;
+  color: string;
+}
+
+export function HomeIcon({ size = 24, color }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M3 11.5L12 4l9 7.5V20h-6v-5h-6v5H3z" fill={color} />
+    </Svg>
+  );
+}
+
+export function LibraryIcon({ size = 24, color }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Rect x={3} y={5} width={3} height={14} rx={1} fill={color} />
+      <Rect x={8} y={3} width={3} height={18} rx={1} fill={color} />
+      <Rect x={13} y={6} width={3} height={13} rx={1} fill={color} />
+      <Path d="M18.2 4.6l2.9.9-4.2 14.1-2.9-.9z" fill={color} />
+    </Svg>
+  );
+}
+
+export function PreviousIcon({ size = 20, color }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Rect x={5} y={5} width={2.5} height={14} rx={1} fill={color} />
+      <Polygon points="19,5 19,19 9,12" fill={color} />
+    </Svg>
+  );
+}
+
+export function NextIcon({ size = 20, color }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Rect x={16.5} y={5} width={2.5} height={14} rx={1} fill={color} />
+      <Polygon points="5,5 5,19 15,12" fill={color} />
+    </Svg>
+  );
+}
+
+export function PlayIcon({ size = 20, color }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Polygon points="7,4 20,12 7,20" fill={color} />
+    </Svg>
+  );
+}
+
+export function PauseIcon({ size = 20, color }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Rect x={6} y={4} width={4} height={16} rx={1} fill={color} />
+      <Rect x={14} y={4} width={4} height={16} rx={1} fill={color} />
+    </Svg>
+  );
+}
+
+export function PlusIcon({ size = 20, color }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Rect x={11} y={4} width={2} height={16} rx={1} fill={color} />
+      <Rect x={4} y={11} width={16} height={2} rx={1} fill={color} />
+    </Svg>
+  );
+}

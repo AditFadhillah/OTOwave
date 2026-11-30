@@ -5,7 +5,7 @@ import TrackPlayer, {
   useActiveTrack,
   useProgress,
 } from 'react-native-track-player';
-import { SAMPLE_LIBRARY } from '../data/sampleLibrary';
+import { useLibraryItems } from '../hooks/useLibraryItems';
 import { PlaybackControls } from '../components/PlaybackControls';
 import { SpeedModal } from '../components/SpeedModal';
 import { TimeLabels } from '../components/TimeLabels';
@@ -18,6 +18,7 @@ const REPEAT_CYCLE: RepeatSetting[] = ['off', 'queue', 'track'];
 const SLEEP_OPTIONS_MINUTES = [15, 30, 60];
 
 export function FullPlayerScreen() {
+  const allItems = useLibraryItems();
   const track = useActiveTrack();
   const { position, duration } = useProgress(500);
   const [scrubValue, setScrubValue] = useState<number | null>(null);
@@ -38,7 +39,7 @@ export function FullPlayerScreen() {
     );
   }
 
-  const item = SAMPLE_LIBRARY.find(i => i.id === track.id);
+  const item = allItems.find(i => i.id === track.id);
   const shownPosition = scrubValue ?? position;
   const currentChapter = item?.chapters?.find(
     c => shownPosition >= c.startTime && shownPosition < c.endTime,

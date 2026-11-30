@@ -7,6 +7,7 @@ import {
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { View } from 'react-native';
 import { MiniPlayer } from '../components/MiniPlayer';
+import { HomeIcon, LibraryIcon } from '../components/icons';
 import { FullPlayerScreen } from '../screens/FullPlayerScreen';
 import { HomeScreen } from '../screens/HomeScreen';
 import { LibraryScreen } from '../screens/LibraryScreen';
@@ -15,6 +16,14 @@ import type { RootStackParamList, TabParamList } from './types';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<TabParamList>();
+
+const renderHomeIcon = ({ color, size }: { color: string; size: number }) => (
+  <HomeIcon color={color} size={size} />
+);
+
+const renderLibraryIcon = ({ color, size }: { color: string; size: number }) => (
+  <LibraryIcon color={color} size={size} />
+);
 
 function TabBarWithMiniPlayer(props: BottomTabBarProps) {
   return (
@@ -36,8 +45,20 @@ function Tabs() {
         tabBarInactiveTintColor: colors.textMuted,
       }}
       tabBar={TabBarWithMiniPlayer}>
-      <Tab.Screen name="Home" component={HomeScreen} />
-      <Tab.Screen name="Library" component={LibraryScreen} />
+      <Tab.Screen
+        name="Home"
+        component={HomeScreen}
+        options={{
+          tabBarIcon: renderHomeIcon,
+        }}
+      />
+      <Tab.Screen
+        name="Library"
+        component={LibraryScreen}
+        options={{
+          tabBarIcon: renderLibraryIcon,
+        }}
+      />
     </Tab.Navigator>
   );
 }
