@@ -20,7 +20,7 @@ import { NextIcon, PauseIcon, PlayIcon, PreviousIcon } from './icons';
 export function MiniPlayer() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const track = useActiveTrack();
-  const queueLength = useQueueStore(s => s.tracks.length);
+  const queueLength = useQueueStore(s => s.items.length);
   const { state } = usePlaybackState();
   const { position, duration } = useProgress(500);
 

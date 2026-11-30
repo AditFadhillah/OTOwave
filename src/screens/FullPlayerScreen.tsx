@@ -9,7 +9,11 @@ import { useLibraryItems } from '../hooks/useLibraryItems';
 import { PlaybackControls } from '../components/PlaybackControls';
 import { SpeedModal } from '../components/SpeedModal';
 import { TimeLabels } from '../components/TimeLabels';
-import { setRepeatSetting, setPlaybackRate } from '../services/playerController';
+import {
+  setPlaybackRate,
+  setRepeatSetting,
+  toggleShuffle,
+} from '../services/playerController';
 import { RepeatSetting, usePlayerStore } from '../store/usePlayerStore';
 import { colors } from '../theme';
 import { formatTime } from '../utils/formatTime';
@@ -28,7 +32,6 @@ export function FullPlayerScreen() {
   const shuffle = usePlayerStore(s => s.shuffle);
   const repeat = usePlayerStore(s => s.repeat);
   const sleepEndsAt = usePlayerStore(s => s.sleepEndsAt);
-  const setShuffle = usePlayerStore(s => s.setShuffle);
   const setSleepEndsAt = usePlayerStore(s => s.setSleepEndsAt);
 
   if (!track) {
@@ -83,7 +86,7 @@ export function FullPlayerScreen() {
         <Pressable onPress={() => setSpeedOpen(true)} style={styles.setting}>
           <Text style={styles.settingText}>Speed {rate}x</Text>
         </Pressable>
-        <Pressable onPress={() => setShuffle(!shuffle)} style={styles.setting}>
+        <Pressable onPress={toggleShuffle} style={styles.setting}>
           <Text style={styles.settingText}>Shuffle {shuffle ? 'On' : 'Off'}</Text>
         </Pressable>
         <Pressable onPress={() => setRepeatSetting(nextRepeat)} style={styles.setting}>

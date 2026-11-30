@@ -3,6 +3,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useUserLibraryStore } from '../store/useUserLibraryStore';
+import { useQueueStore } from '../store/useQueueStore';
 import type { RootStackParamList } from '../navigation/types';
 import type { AudioCategory } from '../types/audio';
 import { colors } from '../theme';
@@ -51,6 +52,7 @@ export function EditItemScreen() {
           style: 'destructive',
           onPress: () => {
             removeItem(params.id);
+    useQueueStore.getState().removeById(params.id);
             navigation.goBack();
           },
         },

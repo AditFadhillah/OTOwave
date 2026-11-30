@@ -1,5 +1,4 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useActiveTrack } from 'react-native-track-player';
 import {
   clearQueue,
   playQueueIndex,
@@ -10,10 +9,9 @@ import { colors } from '../theme';
 import { ChevronDownIcon, ChevronUpIcon, CloseIcon } from './icons';
 
 export function QueuePanel() {
-  const tracks = useQueueStore(s => s.tracks);
+  const tracks = useQueueStore(s => s.items);
   const expanded = useQueueStore(s => s.expanded);
   const setExpanded = useQueueStore(s => s.setExpanded);
-  const activeId = useActiveTrack()?.id;
 
   if (tracks.length === 0) {
     return null;
@@ -36,33 +34,28 @@ export function QueuePanel() {
       {expanded ? (
         <>
           <ScrollView style={styles.list}>
-            {tracks.map((track, index) => {
-              const isActive = track.id === activeId;
-              return (
-                <View key={`${track.id}-${index}`} style={styles.row}>
-                  <Pressable
-                    onPress={() => playQueueIndex(index)}
-                    style={styles.main}
-                    accessibilityRole="button">
-                    <Text
-                      style={[styles.title, isActive && styles.activeTitle]}
-                      numberOfLines={1}>
-                      {track.title ?? 'Untitled'}
-                    </Text>
-                    <Text style={styles.artist} numberOfLines={1}>
-                      {track.artist ?? ''}
-                    </Text>
-                  </Pressable>
-                  <Pressable
-                    onPress={() => removeFromQueue(index)}
-                    hitSlop={8}
-                    style={styles.removeButton}
-                    accessibilityLabel={`Remove ${track.title ?? 'track'} from queue`}>
-                    <CloseIcon color={colors.textMuted} />
-                  </Pressable>
-                </View>
-              );
-            })}
+            {tracks.map((track, index) => (
+              <View key={`${track.id}-${index}`} style={styles.row}>
+                <Pressable
+                  onPress={() => playQueueIndex(index)}
+                  style={styles.main}
+                  accessibilityRole="button">
+                  <Text style={styles.title} numberOfLines={1}>
+                    {track.title}
+                  </Text>
+                  <Text style={styles.artist} numberOfLines={1}>
+                    {track.artist ?? ''}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => removeFromQueue(index)}
+                  hitSlop={8}
+                  style={styles.removeButton}
+                  accessibilityLabel={`Remove ${track.title} from queue`}>
+                  <CloseIcon color={colors.textMuted} />
+                </Pressable>
+              </View>
+            ))}
           </ScrollView>
           <Pressable
             onPress={clearQueue}
@@ -110,10 +103,6 @@ const styles = StyleSheet.create({
   title: {
     color: colors.text,
     fontSize: 14,
-  },
-  activeTitle: {
-    color: colors.accent,
-    fontWeight: '700',
   },
   artist: {
     color: colors.textMuted,
