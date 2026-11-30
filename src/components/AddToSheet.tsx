@@ -1,6 +1,6 @@
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { usePlaylistStore } from '../store/usePlaylistStore';
-import { addToQueue } from '../services/playerController';
+import { addToQueueOrPlay } from '../services/playerController';
 import { AudioItem } from '../types/audio';
 import { colors } from '../theme';
 import { CheckIcon } from './icons';
@@ -28,7 +28,7 @@ export function AddToSheet({ item, onClose }: Props) {
           style={styles.option}
           onPress={() => {
             if (item) {
-              addToQueue(item);
+              addToQueueOrPlay(item);
             }
             onClose();
           }}>

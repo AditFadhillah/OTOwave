@@ -3,6 +3,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useUserLibraryStore } from '../store/useUserLibraryStore';
+import { stopIfCurrent } from '../services/playerController';
 import { useQueueStore } from '../store/useQueueStore';
 import { usePlaylistStore } from '../store/usePlaylistStore';
 import type { RootStackParamList } from '../navigation/types';
@@ -52,6 +53,7 @@ export function EditItemScreen() {
           text: 'Remove',
           style: 'destructive',
           onPress: () => {
+            stopIfCurrent(params.id);
             removeItem(params.id);
             useQueueStore.getState().removeById(params.id);
             usePlaylistStore.getState().removeItemEverywhere(params.id);
