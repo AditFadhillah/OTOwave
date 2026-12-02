@@ -2,6 +2,18 @@
 
 OTOwave is an offline audio player for Android. It plays audio files stored on the device, keeps a play queue and playlists, and remembers where you left off in each track. There is no account, no network access, and no streaming.
 
+## App screenshots
+
+| Home | Library | Now playing |
+| :---: | :---: | :---: |
+| <img src="images/homepage.png" alt="Home screen showing recently played audio" width="240"> | <img src="images/librarypage.png" alt="Library screen with local audio and category filters" width="240"> | <img src="images/playerpage.png" alt="Now playing screen with playback controls and sleep timer" width="240"> |
+| Continue listening to recently played audio. | Browse and import audio from your device. | Control playback, speed, repeat, and the sleep timer. |
+
+| Queue and playlists | Playlist |
+| :---: | :---: |
+| <img src="images/playlistpage.png" alt="Playlists screen with the playback queue expanded" width="240"> | <img src="images/example_playlist.png" alt="Playlist detail screen showing tracks and playback options" width="240"> |
+| Create playlists and manage the queue. | Browse and play tracks in a playlist. |
+
 ## Features
 
 - Import local audio files from the device.

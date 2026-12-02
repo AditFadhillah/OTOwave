@@ -70,8 +70,9 @@ yarn-error.log
 # testing
 /coverage
 
-# Local portfolio files
+# Local files
 /Portfolio/
+
 
 # Yarn
 .yarn/*
