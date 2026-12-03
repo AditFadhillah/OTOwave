@@ -1,6 +1,6 @@
 import React from 'react';
 import ReactTestRenderer from 'react-test-renderer';
-import { Alert, Text, TextInput } from 'react-native';
+import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
 import TrackPlayer, { Event } from 'react-native-track-player';
 import { QueuePanel } from '../src/components/QueuePanel';
 import { TrackRow } from '../src/components/TrackRow';
@@ -8,6 +8,7 @@ import { usePersistPosition } from '../src/hooks/usePersistPosition';
 import { usePlayAndOpen } from '../src/hooks/usePlayAndOpen';
 import { PlaylistDetailScreen } from '../src/screens/PlaylistDetailScreen';
 import { FullPlayerScreen } from '../src/screens/FullPlayerScreen';
+import { HomeScreen } from '../src/screens/HomeScreen';
 import {
   addToQueue,
   playItem,
@@ -22,7 +23,9 @@ import { useLibraryStore } from '../src/store/useLibraryStore';
 import { usePlayerStore } from '../src/store/usePlayerStore';
 import { usePlaylistStore } from '../src/store/usePlaylistStore';
 import { useQueueStore } from '../src/store/useQueueStore';
+import { useRecentStore } from '../src/store/useRecentStore';
 import { useUserLibraryStore } from '../src/store/useUserLibraryStore';
+import { mmkvStateStorage } from '../src/storage/mmkv';
 import type { AudioItem } from '../src/types/audio';
 
 jest.mock('../src/storage/mmkv', () => ({
@@ -87,12 +90,113 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockRoute.params.id = 'p';
   useQueueStore.setState({ items: [], cycle: [], playlist: null, expanded: false });
+  useRecentStore.setState({ entries: [] });
   useLibraryStore.setState({ positions: {} });
   usePlayerStore.setState({ repeat: 'off', shuffle: false });
   useUserLibraryStore.setState({ items: tracks });
   usePlaylistStore.setState({
     playlists: [{ id: 'p', name: 'Road trip', itemIds: ['a', 'b', 'c'] }],
   });
+});
+
+test('recent history records standalone tracks and playlists without consuming slots for playlist tracks', async () => {
+  await playItem(tracks[3]);
+  await playPlaylist('p', tracks.slice(0, 3), false);
+  await playNextFromQueue();
+  await playPlaylistItem('a');
+  expect(useRecentStore.getState().entries).toEqual([
+    { type: 'playlist', id: 'p' },
+    { type: 'track', id: 'd' },
+  ]);
+  addToQueue(tracks[1]);
+  await playNextFromQueue();
+  expect(useRecentStore.getState().entries[0]).toEqual({ type: 'track', id: 'b' });
+  await playNextFromQueue();
+  expect(useRecentStore.getState().entries[0]).toEqual({ type: 'playlist', id: 'p' });
+});
+
+test('recent history keeps six distinct entries, moves replays to the front, and removes deleted items', async () => {
+  for (let i = 0; i < 7; i++) {
+    useRecentStore.getState().record({ type: 'track', id: String(i) });
+  }
+  useRecentStore.getState().record({ type: 'track', id: '2' });
+  expect(useRecentStore.getState().entries.map(entry => entry.id)).toEqual(['2', '6', '5', '4', '3', '1']);
+  useRecentStore.getState().record({ type: 'playlist', id: 'p' });
+  usePlaylistStore.getState().deletePlaylist('p');
+  expect(useRecentStore.getState().entries.some(entry => entry.id === 'p')).toBe(false);
+  useUserLibraryStore.getState().removeItem('2');
+  expect(useRecentStore.getState().entries.some(entry => entry.id === '2')).toBe(false);
+});
+
+test('a failed playback does not appear in recents', async () => {
+  jest.mocked(TrackPlayer.play).mockRejectedValueOnce(new Error('Cannot play'));
+  await expect(playItem(tracks[0])).rejects.toThrow('Cannot play');
+  expect(useRecentStore.getState().entries).toEqual([]);
+});
+
+test('recent history is persisted and rehydrated', async () => {
+  await playItem(tracks[0]);
+  const saved = JSON.stringify({ state: { entries: [{ type: 'track', id: 'a' }] }, version: 0 });
+  expect(mmkvStateStorage.setItem).toHaveBeenLastCalledWith('recentPlayback', saved);
+  useRecentStore.setState({ entries: [] });
+  jest.mocked(mmkvStateStorage.getItem).mockReturnValueOnce(saved);
+  await useRecentStore.persist.rehydrate();
+  expect(useRecentStore.getState().entries).toEqual([{ type: 'track', id: 'a' }]);
+});
+
+test('home recent cards open the playlist page or play a track', async () => {
+  await playItem(tracks[3]);
+  await playPlaylist('p', tracks.slice(0, 3), false);
+  let renderer: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(() => {
+    renderer = ReactTestRenderer.create(<HomeScreen />);
+  });
+  const root = renderer!.root;
+  const headings = root.findAllByType(Text).map(node => node.props.children);
+  expect(headings.indexOf('Recently played')).toBeLessThan(headings.indexOf('Continue listening'));
+  const playlist = root.findAll(node =>
+    node.props.accessibilityLabel === 'Open playlist Road trip' && typeof node.props.onPress === 'function',
+  )[0];
+  await ReactTestRenderer.act(() => playlist.props.onPress());
+  expect(mockNavigation.navigate).toHaveBeenLastCalledWith('Playlists', {
+    screen: 'PlaylistDetail',
+    params: { id: 'p' },
+  });
+  const track = root.findAll(node =>
+    node.props.accessibilityLabel === 'Play Song d' && typeof node.props.onPress === 'function',
+  )[0];
+  await ReactTestRenderer.act(async () => track.props.onPress());
+  expect(TrackPlayer.add).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'd' }));
+  expect(mockNavigation.navigate).toHaveBeenLastCalledWith('FullPlayer');
+  await ReactTestRenderer.act(() => renderer!.unmount());
+});
+
+test('recent cards wrap into three columns within the available width', async () => {
+  const items = Array.from({ length: 6 }, (_, index) => ({
+    ...tracks[0],
+    id: `recent-${index}`,
+    title: `Recent ${index}`,
+  }));
+  useUserLibraryStore.setState({ items });
+  items.forEach(item => useRecentStore.getState().record({ type: 'track', id: item.id }));
+  let renderer: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(() => {
+    renderer = ReactTestRenderer.create(<HomeScreen />);
+  });
+  const views = renderer!.root.findAllByType(View);
+  const grid = views.find(view => view.props.testID === 'recent-grid');
+  const columns = views.filter(view => view.props.testID === 'recent-column');
+  expect(grid).toBeDefined();
+  expect(columns).toHaveLength(6);
+  expect(StyleSheet.flatten(grid!.props.style)).toMatchObject({
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+  });
+  const width = Number.parseFloat(String(StyleSheet.flatten(columns[0].props.style).width));
+  expect(width * 3).toBeLessThanOrEqual(100);
+  expect(width * 4).toBeGreaterThan(100);
+  expect(columns.every(column => StyleSheet.flatten(column.props.style).width === `${width}%`)).toBe(true);
+  await ReactTestRenderer.act(() => renderer!.unmount());
 });
 
 test('playlist retains every song while advancing and can be replayed from any song', async () => {

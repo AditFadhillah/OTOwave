@@ -5,6 +5,7 @@ import { useQueueStore } from '../store/useQueueStore';
 import { usePlayerStore, RepeatSetting } from '../store/usePlayerStore';
 import { usePlaylistStore } from '../store/usePlaylistStore';
 import { useUserLibraryStore } from '../store/useUserLibraryStore';
+import { useRecentStore, type RecentEntry } from '../store/useRecentStore';
 
 export const JUMP_SECONDS = 10;
 
@@ -21,7 +22,7 @@ function toTrack(item: AudioItem): Track {
 }
 
 // The native player only holds the track that is playing; upcoming tracks live in useQueueStore.
-async function loadAndPlay(item: AudioItem): Promise<void> {
+async function loadAndPlay(item: AudioItem, recent?: RecentEntry): Promise<void> {
   const { rate } = usePlayerStore.getState();
   const category = useUserLibraryStore.getState().items.find(i => i.id === item.id)?.category
     ?? item.category;
@@ -34,6 +35,7 @@ async function loadAndPlay(item: AudioItem): Promise<void> {
   await TrackPlayer.setRate(rate);
   await TrackPlayer.skip(0, resumeAt);
   await TrackPlayer.play();
+  useRecentStore.getState().record(recent ?? { type: 'track', id: item.id });
 }
 
 // Plays one item without changing the queue.
@@ -64,7 +66,7 @@ export async function playPlaylist(
     currentId: first.id,
   });
   usePlayerStore.getState().setShuffle(shuffle);
-  await loadAndPlay(first);
+  await loadAndPlay(first, { type: 'playlist', id: playlistId });
 }
 
 function shuffleItems<T>(items: T[]): T[] {
@@ -111,7 +113,7 @@ export async function playNextFromQueue(): Promise<boolean> {
     return false;
   }
   useQueueStore.getState().setPlaylist({ ...playlist, order, currentId: item.id });
-  await loadAndPlay(item);
+  await loadAndPlay(item, { type: 'playlist', id: playlist.id });
   return true;
 }
 
@@ -126,7 +128,7 @@ export async function playPlaylistItem(itemId: string): Promise<void> {
     ? playlist.order
     : [...playlist.order, itemId];
   useQueueStore.getState().setPlaylist({ ...playlist, order, currentId: itemId });
-  await loadAndPlay(item);
+  await loadAndPlay(item, { type: 'playlist', id: playlist.id });
 }
 
 export async function togglePlayPause(): Promise<void> {
@@ -141,7 +143,7 @@ export async function togglePlayPause(): Promise<void> {
     const saved = usePlaylistStore.getState().playlists.find(p => p.id === playlist?.id);
     const current = useUserLibraryStore.getState().items.find(i => i.id === playlist?.currentId);
     if (playlist && saved?.itemIds.includes(playlist.currentId) && current) {
-      await loadAndPlay(current);
+      await loadAndPlay(current, { type: 'playlist', id: playlist.id });
       return;
     }
     await playNextFromQueue();

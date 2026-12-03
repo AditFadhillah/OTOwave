@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { mmkvStateStorage } from '../storage/mmkv';
+import { useRecentStore } from './useRecentStore';
 
 // Playlists reference library items by id. A track can belong to many playlists.
 export interface Playlist {
@@ -32,8 +33,10 @@ export const usePlaylistStore = create<PlaylistState>()(
         set(state => ({
           playlists: state.playlists.map(p => (p.id === id ? { ...p, name } : p)),
         })),
-      deletePlaylist: id =>
-        set(state => ({ playlists: state.playlists.filter(p => p.id !== id) })),
+      deletePlaylist: id => {
+        set(state => ({ playlists: state.playlists.filter(p => p.id !== id) }));
+        useRecentStore.getState().remove({ type: 'playlist', id });
+      },
       addItem: (playlistId, itemId) =>
         set(state => ({
           playlists: state.playlists.map(p =>
