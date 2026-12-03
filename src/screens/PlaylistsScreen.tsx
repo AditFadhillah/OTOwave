@@ -3,11 +3,11 @@ import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-na
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { usePlaylistStore } from '../store/usePlaylistStore';
-import type { RootStackParamList } from '../navigation/types';
+import type { PlaylistStackParamList } from '../navigation/types';
 import { colors } from '../theme';
 
 export function PlaylistsScreen() {
-  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const navigation = useNavigation<NativeStackNavigationProp<PlaylistStackParamList>>();
   const playlists = usePlaylistStore(s => s.playlists);
   const createPlaylist = usePlaylistStore(s => s.createPlaylist);
   const [name, setName] = useState('');

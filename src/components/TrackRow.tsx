@@ -32,7 +32,7 @@ export function TrackRow({ item, resumeAt, onPress, onEdit }: Props) {
             </Text>
           ) : null}
         </View>
-        {resumeAt && resumeAt > 0 ? (
+        {item.category !== 'music' && resumeAt && resumeAt > 0 ? (
           <Text style={styles.resume}>{formatTime(resumeAt)}</Text>
         ) : null}
       </Pressable>

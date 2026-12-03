@@ -15,10 +15,11 @@ import { LibraryScreen } from '../screens/LibraryScreen';
 import { PlaylistDetailScreen } from '../screens/PlaylistDetailScreen';
 import { PlaylistsScreen } from '../screens/PlaylistsScreen';
 import { colors } from '../theme';
-import type { RootStackParamList, TabParamList } from './types';
+import type { PlaylistStackParamList, RootStackParamList, TabParamList } from './types';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<TabParamList>();
+const PlaylistStack = createNativeStackNavigator<PlaylistStackParamList>();
 
 const renderHomeIcon = ({ color, size }: { color: string; size: number }) => (
   <HomeIcon color={color} size={size} />
@@ -38,6 +39,27 @@ function TabBarWithMiniPlayer(props: BottomTabBarProps) {
       <PlayerDock />
       <BottomTabBar {...props} />
     </View>
+  );
+}
+
+function PlaylistScreens() {
+  return (
+    <PlaylistStack.Navigator
+      screenOptions={{
+        headerStyle: { backgroundColor: colors.surface },
+        headerTintColor: colors.text,
+      }}>
+      <PlaylistStack.Screen
+        name="PlaylistList"
+        component={PlaylistsScreen}
+        options={{ title: 'Playlists' }}
+      />
+      <PlaylistStack.Screen
+        name="PlaylistDetail"
+        component={PlaylistDetailScreen}
+        options={{ title: 'Playlist' }}
+      />
+    </PlaylistStack.Navigator>
   );
 }
 
@@ -68,9 +90,10 @@ function Tabs() {
       />
       <Tab.Screen
         name="Playlists"
-        component={PlaylistsScreen}
+        component={PlaylistScreens}
         options={{
           tabBarIcon: renderPlaylistIcon,
+          headerShown: false,
         }}
       />
       </Tab.Navigator>
@@ -103,15 +126,6 @@ export function RootNavigator() {
           options={{
             presentation: 'modal',
             title: 'Edit audio',
-            headerStyle: { backgroundColor: colors.surface },
-            headerTintColor: colors.text,
-          }}
-        />
-        <Stack.Screen
-          name="PlaylistDetail"
-          component={PlaylistDetailScreen}
-          options={{
-            title: 'Playlist',
             headerStyle: { backgroundColor: colors.surface },
             headerTintColor: colors.text,
           }}

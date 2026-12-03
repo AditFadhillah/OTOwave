@@ -7,6 +7,7 @@ import { pickLocalAudio } from '../services/localImport';
 import { useUserLibraryStore } from '../store/useUserLibraryStore';
 import { useLibraryStore } from '../store/useLibraryStore';
 import { useLibraryItems } from '../hooks/useLibraryItems';
+import { usePlayAndOpen } from '../hooks/usePlayAndOpen';
 import { TrackRow } from '../components/TrackRow';
 import type { LibraryFilter, RootStackParamList } from '../navigation/types';
 import type { AudioCategory } from '../types/audio';
@@ -26,6 +27,7 @@ const IMPORT_CATEGORIES: { value: AudioCategory; label: string }[] = [
 ];
 
 export function LibraryScreen() {
+  const playAndOpen = usePlayAndOpen();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [filter, setFilter] = useState<LibraryFilter>('all');
   const [importing, setImporting] = useState(false);
@@ -94,7 +96,7 @@ export function LibraryScreen() {
           <TrackRow
             item={item}
             resumeAt={positions[item.id]}
-            onPress={() => playItem(item)}
+            onPress={() => playAndOpen(() => playItem(item))}
             onEdit={() => navigation.navigate('EditItem', { id: item.id })}
           />
         )}

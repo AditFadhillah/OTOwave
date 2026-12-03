@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Pressable, Text, View } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Slider from '@react-native-community/slider';
 import TrackPlayer, {
   useActiveTrack,
@@ -7,6 +9,8 @@ import TrackPlayer, {
 } from 'react-native-track-player';
 import { useLibraryItems } from '../hooks/useLibraryItems';
 import { PlaybackControls } from '../components/PlaybackControls';
+import { AddToSheet } from '../components/AddToSheet';
+import { MoreIcon } from '../components/icons';
 import { SpeedModal } from '../components/SpeedModal';
 import { TimeLabels } from '../components/TimeLabels';
 import {
@@ -17,16 +21,19 @@ import {
 import { RepeatSetting, usePlayerStore } from '../store/usePlayerStore';
 import { colors } from '../theme';
 import { formatTime } from '../utils/formatTime';
+import type { RootStackParamList } from '../navigation/types';
 
 const REPEAT_CYCLE: RepeatSetting[] = ['off', 'playlist'];
 const SLEEP_OPTIONS_MINUTES = [15, 30, 60];
 
 export function FullPlayerScreen() {
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const allItems = useLibraryItems();
   const track = useActiveTrack();
   const { position, duration } = useProgress(500);
   const [scrubValue, setScrubValue] = useState<number | null>(null);
   const [speedOpen, setSpeedOpen] = useState(false);
+  const [optionsOpen, setOptionsOpen] = useState(false);
 
   const rate = usePlayerStore(s => s.rate);
   const shuffle = usePlayerStore(s => s.shuffle);
@@ -52,6 +59,15 @@ export function FullPlayerScreen() {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+      {item ? (
+        <Pressable
+          onPress={() => setOptionsOpen(true)}
+          style={styles.optionsButton}
+          accessibilityRole="button"
+          accessibilityLabel="Track options">
+          <MoreIcon color={colors.text} />
+        </Pressable>
+      ) : null}
       <View style={styles.artwork}>
         <Text style={styles.artworkText}>{(item?.album ?? track.title ?? '?').charAt(0)}</Text>
       </View>
@@ -90,7 +106,7 @@ export function FullPlayerScreen() {
           <Text style={styles.settingText}>Shuffle {shuffle ? 'On' : 'Off'}</Text>
         </Pressable>
         <Pressable onPress={() => setRepeatSetting(nextRepeat)} style={styles.setting}>
-          <Text style={styles.settingText}>Repeat {repeat}</Text>
+          <Text style={styles.settingText}>Repeat {repeat === 'playlist' ? 'On' : 'Off'}</Text>
         </Pressable>
       </View>
 
@@ -138,6 +154,14 @@ export function FullPlayerScreen() {
         onSelect={setPlaybackRate}
         onClose={() => setSpeedOpen(false)}
       />
+      <AddToSheet
+        item={optionsOpen ? item ?? null : null}
+        onClose={() => setOptionsOpen(false)}
+        onEdit={item ? () => {
+          setOptionsOpen(false);
+          navigation.navigate('EditItem', { id: item.id });
+        } : undefined}
+      />
     </ScrollView>
   );
 }
@@ -156,6 +180,10 @@ const styles = StyleSheet.create({
     padding: 24,
     textAlign: 'center',
     marginTop: 48,
+  },
+  optionsButton: {
+    alignSelf: 'flex-end',
+    padding: 8,
   },
   artwork: {
     width: 220,

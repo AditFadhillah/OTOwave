@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import TrackPlayer, { State, usePlaybackState } from 'react-native-track-player';
-import { JUMP_SECONDS, jumpBy, togglePlayPause } from '../services/playerController';
+import { State, usePlaybackState } from 'react-native-track-player';
+import { JUMP_SECONDS, jumpBy, skipToNextItem, skipToPreviousItem, togglePlayPause } from '../services/playerController';
 import { colors } from '../theme';
 
 interface ButtonProps {
@@ -27,7 +27,7 @@ export function PlaybackControls() {
 
   return (
     <View style={styles.row}>
-      <ControlButton label="Prev" onPress={() => TrackPlayer.skipToPrevious()} />
+      <ControlButton label="Prev" onPress={skipToPreviousItem} />
       <ControlButton label={`-${JUMP_SECONDS}s`} onPress={() => jumpBy(-JUMP_SECONDS)} />
       <ControlButton
         label={isPlaying ? 'Pause' : 'Play'}
@@ -35,7 +35,7 @@ export function PlaybackControls() {
         primary
       />
       <ControlButton label={`+${JUMP_SECONDS}s`} onPress={() => jumpBy(JUMP_SECONDS)} />
-      <ControlButton label="Next" onPress={() => TrackPlayer.skipToNext()} />
+      <ControlButton label="Next" onPress={skipToNextItem} />
     </View>
   );
 }

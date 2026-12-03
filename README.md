@@ -17,10 +17,11 @@ OTOwave is an offline audio player for Android. It plays audio files stored on t
 ## Features
 
 - Import local audio files from the device.
-- Play queue with "+" to add tracks, and tapping a track plays only that track.
-- Playlists. Playing a playlist replaces the queue. A track can belong to several playlists.
+- Play queue with "+" to add tracks. Tapping a track in Home or Library plays it on its own; tapping one in a playlist starts playback from that track.
+- Playlists. Playing a playlist replaces the queue and shows the complete playlist in a collapsible panel above the player; tracks remain visible after playing. A track can belong to several playlists. Use the playlist options button to rename or delete a playlist.
+- Select a track to open Now Playing. Its options button lets you edit the track or manage its playlist memberships.
 - Repeat playlist, playback speed, and a sleep timer.
-- Resume position saved per track.
+- Podcasts and audiobooks resume from their saved position. Music starts from the beginning when selected; pausing and resuming the current song keeps its position.
 - Lock screen and notification controls.
 
 ## Tech stack
@@ -58,7 +59,7 @@ flowchart TD
 
 Key points:
 
-- The queue lives in JavaScript and is persisted in MMKV. The native player only loads one track at a time. When it finishes, `PlaybackQueueEnded` starts the next queued track.
+- The queue and active playlist live in JavaScript and are persisted in MMKV. The native player only loads one track at a time. When it finishes, `PlaybackQueueEnded` plays a queued track first, then continues the active playlist.
 - `playerController.ts` owns all playback and queue decisions, so screens do not call the player directly.
 - `App.tsx` waits for `setupPlayer()` before mounting the navigator and the playback monitors.
 

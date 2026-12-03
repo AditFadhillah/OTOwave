@@ -1,14 +1,18 @@
 import { StyleSheet, Text, View, FlatList } from 'react-native';
 import { useLibraryItems } from '../hooks/useLibraryItems';
+import { usePlayAndOpen } from '../hooks/usePlayAndOpen';
 import { playItem } from '../services/playerController';
 import { useLibraryStore } from '../store/useLibraryStore';
 import { TrackRow } from '../components/TrackRow';
 import { colors } from '../theme';
 
 export function HomeScreen() {
+  const playAndOpen = usePlayAndOpen();
   const positions = useLibraryStore(s => s.positions);
   const allItems = useLibraryItems();
-  const inProgress = allItems.filter(item => (positions[item.id] ?? 0) > 0);
+  const inProgress = allItems.filter(
+    item => item.category !== 'music' && (positions[item.id] ?? 0) > 0,
+  );
 
   return (
     <View style={styles.container}>
@@ -20,7 +24,7 @@ export function HomeScreen() {
           <TrackRow
             item={item}
             resumeAt={positions[item.id]}
-            onPress={() => playItem(item)}
+            onPress={() => playAndOpen(() => playItem(item))}
           />
         )}
         ListEmptyComponent={

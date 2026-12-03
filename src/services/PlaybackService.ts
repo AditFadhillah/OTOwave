@@ -4,6 +4,7 @@ import TrackPlayer, {
   Event,
 } from 'react-native-track-player';
 import { playNextFromQueue } from './playerController';
+import { useLibraryStore } from '../store/useLibraryStore';
 
 export async function setupPlayer(): Promise<void> {
   await TrackPlayer.setupPlayer({ autoHandleInterruptions: true });
@@ -51,7 +52,11 @@ export default async function PlaybackService(): Promise<void> {
     TrackPlayer.seekBy(-interval),
   );
   // The native player holds one track, so this fires when it finishes and the JS queue takes over.
-  TrackPlayer.addEventListener(Event.PlaybackQueueEnded, () =>
-    playNextFromQueue(),
-  );
+  TrackPlayer.addEventListener(Event.PlaybackQueueEnded, async ({ track }) => {
+    const finished = await TrackPlayer.getTrack(track);
+    if (finished?.id) {
+      useLibraryStore.getState().setPosition(finished.id, 0);
+    }
+    await playNextFromQueue();
+  });
 }

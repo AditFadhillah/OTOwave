@@ -3,6 +3,8 @@ import { AudioItem } from '../types/audio';
 import { useLibraryStore } from '../store/useLibraryStore';
 import { useQueueStore } from '../store/useQueueStore';
 import { usePlayerStore, RepeatSetting } from '../store/usePlayerStore';
+import { usePlaylistStore } from '../store/usePlaylistStore';
+import { useUserLibraryStore } from '../store/useUserLibraryStore';
 
 export const JUMP_SECONDS = 10;
 
@@ -21,7 +23,11 @@ function toTrack(item: AudioItem): Track {
 // The native player only holds the track that is playing; upcoming tracks live in useQueueStore.
 async function loadAndPlay(item: AudioItem): Promise<void> {
   const { rate } = usePlayerStore.getState();
-  const resumeAt = useLibraryStore.getState().positions[item.id] ?? 0;
+  const category = useUserLibraryStore.getState().items.find(i => i.id === item.id)?.category
+    ?? item.category;
+  const resumeAt = category === 'music'
+    ? 0
+    : useLibraryStore.getState().positions[item.id] ?? 0;
 
   await TrackPlayer.reset();
   await TrackPlayer.add(toTrack(item));
@@ -32,21 +38,36 @@ async function loadAndPlay(item: AudioItem): Promise<void> {
 
 // Plays one item without changing the queue.
 export function playItem(item: AudioItem): Promise<void> {
+  useQueueStore.getState().setPlaylist(null);
   return loadAndPlay(item);
 }
 
-// Playing a playlist replaces the queue with its tracks, then starts the first one.
-export async function playPlaylist(items: AudioItem[], shuffle: boolean): Promise<void> {
-  const ordered = shuffle ? shuffleItems(items) : items;
-  const [first, ...rest] = ordered;
+// Playing a playlist replaces the queue but keeps the playlist intact.
+export async function playPlaylist(
+  playlistId: string,
+  items: AudioItem[],
+  shuffle: boolean,
+  startId?: string,
+): Promise<void> {
+  let ordered = shuffle ? shuffleItems(items) : items;
+  const first = startId ? ordered.find(item => item.id === startId) : ordered[0];
   if (!first) {
     return;
   }
-  useQueueStore.getState().setItems(rest);
+  if (shuffle && startId) {
+    ordered = [first, ...ordered.filter(item => item.id !== startId)];
+  }
+  useQueueStore.getState().clear();
+  useQueueStore.getState().setPlaylist({
+    id: playlistId,
+    order: ordered.map(item => item.id),
+    currentId: first.id,
+  });
+  usePlayerStore.getState().setShuffle(shuffle);
   await loadAndPlay(first);
 }
 
-function shuffleItems(items: AudioItem[]): AudioItem[] {
+function shuffleItems<T>(items: T[]): T[] {
   const copy = [...items];
   for (let i = copy.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -55,15 +76,57 @@ function shuffleItems(items: AudioItem[]): AudioItem[] {
   return copy;
 }
 
-// Starts the next queued track. Returns false when the queue is empty.
+// Plays queued tracks first, then advances the active playlist.
 export async function playNextFromQueue(): Promise<boolean> {
   const repeatPlaylist = usePlayerStore.getState().repeat === 'playlist';
-  const next = useQueueStore.getState().takeNext(repeatPlaylist);
-  if (!next) {
+  const { playlist } = useQueueStore.getState();
+  const next = useQueueStore.getState().takeNext(playlist ? false : repeatPlaylist);
+  if (next) {
+    await loadAndPlay(next);
+    return true;
+  }
+  if (!playlist) {
     return false;
   }
-  await loadAndPlay(next);
+  const saved = usePlaylistStore.getState().playlists.find(p => p.id === playlist.id);
+  if (!saved) {
+    useQueueStore.getState().setPlaylist(null);
+    return false;
+  }
+  const order = [
+    ...playlist.order,
+    ...saved.itemIds.filter(id => !playlist.order.includes(id)),
+  ];
+  const available = useUserLibraryStore.getState().items;
+  const start = order.indexOf(playlist.currentId);
+  const candidates = order.slice(start + 1);
+  if (repeatPlaylist) {
+    candidates.push(...order.slice(0, start + 1));
+  }
+  const nextId = candidates.find(id =>
+    saved.itemIds.includes(id) && available.some(item => item.id === id),
+  );
+  const item = available.find(i => i.id === nextId);
+  if (!item) {
+    return false;
+  }
+  useQueueStore.getState().setPlaylist({ ...playlist, order, currentId: item.id });
+  await loadAndPlay(item);
   return true;
+}
+
+export async function playPlaylistItem(itemId: string): Promise<void> {
+  const playlist = useQueueStore.getState().playlist;
+  const saved = usePlaylistStore.getState().playlists.find(p => p.id === playlist?.id);
+  const item = useUserLibraryStore.getState().items.find(i => i.id === itemId);
+  if (!playlist || !saved?.itemIds.includes(itemId) || !item) {
+    return;
+  }
+  const order = playlist.order.includes(itemId)
+    ? playlist.order
+    : [...playlist.order, itemId];
+  useQueueStore.getState().setPlaylist({ ...playlist, order, currentId: itemId });
+  await loadAndPlay(item);
 }
 
 export async function togglePlayPause(): Promise<void> {
@@ -72,8 +135,15 @@ export async function togglePlayPause(): Promise<void> {
     await TrackPlayer.pause();
     return;
   }
-  // Nothing loaded yet: start from the queue.
+  // Restore the active playlist track if the native player has been reset.
   if ((await TrackPlayer.getActiveTrackIndex()) === undefined) {
+    const playlist = useQueueStore.getState().playlist;
+    const saved = usePlaylistStore.getState().playlists.find(p => p.id === playlist?.id);
+    const current = useUserLibraryStore.getState().items.find(i => i.id === playlist?.currentId);
+    if (playlist && saved?.itemIds.includes(playlist.currentId) && current) {
+      await loadAndPlay(current);
+      return;
+    }
     await playNextFromQueue();
     return;
   }
@@ -97,7 +167,21 @@ export function setRepeatSetting(repeat: RepeatSetting): void {
 export function toggleShuffle(): void {
   const { shuffle, setShuffle } = usePlayerStore.getState();
   setShuffle(!shuffle);
-  if (!shuffle) {
+  const playlist = useQueueStore.getState().playlist;
+  if (playlist) {
+    const saved = usePlaylistStore.getState().playlists.find(p => p.id === playlist.id);
+    if (saved) {
+      const order = [
+        ...playlist.order.filter(id => saved.itemIds.includes(id)),
+        ...saved.itemIds.filter(id => !playlist.order.includes(id)),
+      ];
+      const currentIndex = order.indexOf(playlist.currentId);
+      const nextOrder = !shuffle
+        ? [...order.slice(0, currentIndex + 1), ...shuffleItems(order.slice(currentIndex + 1))]
+        : saved.itemIds;
+      useQueueStore.getState().setPlaylist({ ...playlist, order: nextOrder });
+    }
+  } else if (!shuffle) {
     useQueueStore.getState().shuffle();
   }
 }
@@ -109,7 +193,8 @@ export function addToQueue(item: AudioItem): void {
 // With an empty queue and nothing playing (none loaded, paused, or stopped), "+" plays the tapped track.
 // Otherwise it only appends and never touches the running track.
 export async function addToQueueOrPlay(item: AudioItem): Promise<void> {
-  const queueEmpty = useQueueStore.getState().items.length === 0;
+  const { items, playlist } = useQueueStore.getState();
+  const queueEmpty = items.length === 0 && !playlist;
   const { state } = await TrackPlayer.getPlaybackState();
   const isPlaying = state === State.Playing || state === State.Buffering;
   if (queueEmpty && !isPlaying) {

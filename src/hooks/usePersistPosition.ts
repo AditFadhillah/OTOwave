@@ -1,10 +1,11 @@
 import { useCallback, useEffect } from 'react';
 import TrackPlayer, { State, usePlaybackState } from 'react-native-track-player';
 import { useLibraryStore } from '../store/useLibraryStore';
+import { useUserLibraryStore } from '../store/useUserLibraryStore';
 
 const SAVE_INTERVAL_MS = 5000;
 
-// Saves the playback position every few seconds and whenever playback pauses or stops.
+// Saves podcast and audiobook positions periodically and whenever playback pauses or stops.
 export function usePersistPosition(): void {
   const setPosition = useLibraryStore(s => s.setPosition);
   const { state } = usePlaybackState();
@@ -12,6 +13,10 @@ export function usePersistPosition(): void {
   const save = useCallback(async () => {
     const track = await TrackPlayer.getActiveTrack();
     if (!track?.id) {
+      return;
+    }
+    const item = useUserLibraryStore.getState().items.find(i => i.id === track.id);
+    if (!item || item.category === 'music') {
       return;
     }
     const { position, duration } = await TrackPlayer.getProgress();

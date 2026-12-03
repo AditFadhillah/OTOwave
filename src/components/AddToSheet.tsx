@@ -8,10 +8,11 @@ import { CheckIcon } from './icons';
 interface Props {
   item: AudioItem | null;
   onClose: () => void;
+  onEdit?: () => void;
 }
 
 // Opened by the + button on a track row. Playlist rows toggle membership.
-export function AddToSheet({ item, onClose }: Props) {
+export function AddToSheet({ item, onClose, onEdit }: Props) {
   const playlists = usePlaylistStore(s => s.playlists);
   const addItem = usePlaylistStore(s => s.addItem);
   const removeItem = usePlaylistStore(s => s.removeItem);
@@ -23,6 +24,12 @@ export function AddToSheet({ item, onClose }: Props) {
         <Text style={styles.heading} numberOfLines={1}>
           {item?.title}
         </Text>
+
+        {onEdit ? (
+          <Pressable style={styles.option} onPress={onEdit} accessibilityRole="button">
+            <Text style={styles.optionText}>Edit track</Text>
+          </Pressable>
+        ) : null}
 
         <Pressable
           style={styles.option}

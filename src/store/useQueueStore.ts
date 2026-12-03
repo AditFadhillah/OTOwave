@@ -9,6 +9,8 @@ interface QueueState {
   // Tracks played from the queue since it last ran out. Used to refill it for playlist repeat.
   cycle: AudioItem[];
   expanded: boolean;
+  playlist: { id: string; order: string[]; currentId: string } | null;
+  setPlaylist: (playlist: QueueState['playlist']) => void;
   setExpanded: (expanded: boolean) => void;
   add: (item: AudioItem) => void;
   removeAt: (index: number) => void;
@@ -34,6 +36,8 @@ export const useQueueStore = create<QueueState>()(
       items: [],
       cycle: [],
       expanded: false,
+      playlist: null,
+      setPlaylist: playlist => set({ playlist }),
       setExpanded: expanded => set({ expanded }),
       add: item => set(state => ({ items: [...state.items, item] })),
       removeAt: index =>
@@ -64,7 +68,11 @@ export const useQueueStore = create<QueueState>()(
     {
       name: 'playQueue',
       storage: createJSONStorage(() => mmkvStateStorage),
-      partialize: state => ({ items: state.items, cycle: state.cycle }),
+      partialize: state => ({
+        items: state.items,
+        cycle: state.cycle,
+        playlist: state.playlist,
+      }),
     },
   ),
 );

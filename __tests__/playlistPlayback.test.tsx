@@ -1,0 +1,389 @@
+import React from 'react';
+import ReactTestRenderer from 'react-test-renderer';
+import { Alert, Text, TextInput } from 'react-native';
+import TrackPlayer, { Event } from 'react-native-track-player';
+import { QueuePanel } from '../src/components/QueuePanel';
+import { TrackRow } from '../src/components/TrackRow';
+import { usePersistPosition } from '../src/hooks/usePersistPosition';
+import { usePlayAndOpen } from '../src/hooks/usePlayAndOpen';
+import { PlaylistDetailScreen } from '../src/screens/PlaylistDetailScreen';
+import { FullPlayerScreen } from '../src/screens/FullPlayerScreen';
+import {
+  addToQueue,
+  playItem,
+  playNextFromQueue,
+  playPlaylist,
+  playPlaylistItem,
+  togglePlayPause,
+  toggleShuffle,
+} from '../src/services/playerController';
+import PlaybackService from '../src/services/PlaybackService';
+import { useLibraryStore } from '../src/store/useLibraryStore';
+import { usePlayerStore } from '../src/store/usePlayerStore';
+import { usePlaylistStore } from '../src/store/usePlaylistStore';
+import { useQueueStore } from '../src/store/useQueueStore';
+import { useUserLibraryStore } from '../src/store/useUserLibraryStore';
+import type { AudioItem } from '../src/types/audio';
+
+jest.mock('../src/storage/mmkv', () => ({
+  mmkvStateStorage: {
+    getItem: jest.fn(() => null),
+    setItem: jest.fn(),
+    removeItem: jest.fn(),
+  },
+}));
+
+const mockNavigation = { navigate: jest.fn(), setOptions: jest.fn(), goBack: jest.fn() };
+const mockRoute = { params: { id: 'p' } };
+jest.mock('@react-navigation/native', () => ({
+  useNavigation: () => mockNavigation,
+  useRoute: () => mockRoute,
+}));
+
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
+
+jest.mock('react-native-track-player', () => ({
+  __esModule: true,
+  default: {
+    reset: jest.fn(),
+    add: jest.fn(),
+    setRate: jest.fn(),
+    skip: jest.fn(),
+    play: jest.fn(),
+    getPlaybackState: jest.fn(() => ({ state: 'paused' })),
+    getActiveTrackIndex: jest.fn(() => undefined),
+    getTrack: jest.fn(() => ({ id: 'a' })),
+    getActiveTrack: jest.fn(() => ({ id: 'a' })),
+    getProgress: jest.fn(() => ({ position: 42, duration: 200 })),
+    addEventListener: jest.fn(),
+  },
+  State: { Playing: 'playing', Buffering: 'buffering', Paused: 'paused', Stopped: 'stopped' },
+  Event: {
+    RemotePlay: 'play',
+    RemotePause: 'pause',
+    RemoteStop: 'stop',
+    RemoteSeek: 'seek',
+    RemoteJumpForward: 'forward',
+    RemoteJumpBackward: 'backward',
+    PlaybackQueueEnded: 'ended',
+  },
+  useActiveTrack: jest.fn(() => ({ id: 'a', title: 'Song a', artist: 'Artist' })),
+  usePlaybackState: jest.fn(() => ({ state: 'paused' })),
+  useProgress: jest.fn(() => ({ position: 0, duration: 200 })),
+}));
+
+const tracks: AudioItem[] = ['a', 'b', 'c', 'd'].map(id => ({
+  id,
+  url: `file://${id}`,
+  title: `Song ${id}`,
+  artist: 'Artist',
+  duration: 0,
+  category: 'music',
+}));
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockRoute.params.id = 'p';
+  useQueueStore.setState({ items: [], cycle: [], playlist: null, expanded: false });
+  useLibraryStore.setState({ positions: {} });
+  usePlayerStore.setState({ repeat: 'off', shuffle: false });
+  useUserLibraryStore.setState({ items: tracks });
+  usePlaylistStore.setState({
+    playlists: [{ id: 'p', name: 'Road trip', itemIds: ['a', 'b', 'c'] }],
+  });
+});
+
+test('playlist retains every song while advancing and can be replayed from any song', async () => {
+  await playPlaylist('p', tracks.slice(0, 3), false);
+  expect(useQueueStore.getState().items).toEqual([]);
+  expect(await playNextFromQueue()).toBe(true);
+  expect(useQueueStore.getState().playlist?.currentId).toBe('b');
+  expect(usePlaylistStore.getState().playlists[0].itemIds).toEqual(['a', 'b', 'c']);
+
+  await playPlaylistItem('a');
+  expect(useQueueStore.getState().playlist?.currentId).toBe('a');
+  expect(await playNextFromQueue()).toBe(true);
+  expect(TrackPlayer.add).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'b' }));
+
+  await playPlaylistItem('c');
+  expect(await playNextFromQueue()).toBe(false);
+  usePlayerStore.getState().setRepeat('playlist');
+  expect(await playNextFromQueue()).toBe(true);
+  expect(TrackPlayer.add).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'a' }));
+});
+
+test('queued songs play before the next playlist song without consuming the playlist', async () => {
+  await playPlaylist('p', tracks.slice(0, 3), false, 'b');
+  addToQueue(tracks[3]);
+  expect(await playNextFromQueue()).toBe(true);
+  expect(TrackPlayer.add).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'd' }));
+  expect(await playNextFromQueue()).toBe(true);
+  expect(TrackPlayer.add).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'c' }));
+  await playItem(tracks[3]);
+  expect(useQueueStore.getState().playlist).toBeNull();
+});
+
+test('playlist edits are reflected during playback', async () => {
+  await playPlaylist('p', tracks.slice(0, 3), false);
+  usePlaylistStore.getState().removeItem('p', 'b');
+  usePlaylistStore.getState().addItem('p', 'd');
+  await playNextFromQueue();
+  expect(TrackPlayer.add).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'c' }));
+  await playNextFromQueue();
+  expect(TrackPlayer.add).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'd' }));
+});
+
+test('shuffle preserves the current song and disabling it restores playlist order', async () => {
+  await playPlaylist('p', tracks.slice(0, 3), false, 'b');
+  toggleShuffle();
+  expect(useQueueStore.getState().playlist?.currentId).toBe('b');
+  toggleShuffle();
+  await playNextFromQueue();
+  expect(TrackPlayer.add).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'c' }));
+});
+
+test('a restored playlist starts its current song when no native track is loaded', async () => {
+  await playPlaylist('p', tracks.slice(0, 3), false, 'b');
+  await togglePlayPause();
+  expect(TrackPlayer.add).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'b' }));
+});
+
+test('music starts at zero while podcasts and audiobooks resume their saved positions', async () => {
+  const podcast: AudioItem = { ...tracks[1], category: 'podcast' };
+  const audiobook: AudioItem = { ...tracks[2], category: 'audiobook' };
+  useUserLibraryStore.setState({ items: [tracks[0], podcast, audiobook] });
+  useLibraryStore.setState({ positions: { a: 12, b: 42, c: 120 } });
+
+  await playItem(tracks[0]);
+  expect(TrackPlayer.skip).toHaveBeenLastCalledWith(0, 0);
+  await playPlaylist('p', [tracks[0], podcast, audiobook], false);
+  await playNextFromQueue();
+  expect(TrackPlayer.skip).toHaveBeenLastCalledWith(0, 42);
+  await playNextFromQueue();
+  expect(TrackPlayer.skip).toHaveBeenLastCalledWith(0, 120);
+});
+
+test('resuming a paused song does not reload or seek it', async () => {
+  jest.mocked(TrackPlayer.getActiveTrackIndex).mockResolvedValueOnce(0);
+  await togglePlayPause();
+  expect(TrackPlayer.play).toHaveBeenCalled();
+  expect(TrackPlayer.reset).not.toHaveBeenCalled();
+  expect(TrackPlayer.skip).not.toHaveBeenCalled();
+});
+
+test('saved positions respect the current category even for a previously queued item', async () => {
+  const previouslyPodcast: AudioItem = { ...tracks[0], category: 'podcast' };
+  useLibraryStore.setState({ positions: { a: 42 } });
+  addToQueue(previouslyPodcast);
+  await playNextFromQueue();
+  expect(TrackPlayer.skip).toHaveBeenLastCalledWith(0, 0);
+});
+
+test('position saving ignores music but continues for podcasts', async () => {
+  function Monitor() {
+    usePersistPosition();
+    return null;
+  }
+  let renderer: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(async () => {
+    renderer = ReactTestRenderer.create(<Monitor />);
+  });
+  expect(useLibraryStore.getState().positions.a).toBeUndefined();
+  await ReactTestRenderer.act(() => renderer!.unmount());
+
+  useUserLibraryStore.setState({
+    items: [{ ...tracks[0], category: 'podcast' }],
+  });
+  await ReactTestRenderer.act(async () => {
+    renderer = ReactTestRenderer.create(<Monitor />);
+  });
+  expect(useLibraryStore.getState().positions.a).toBe(42);
+  await ReactTestRenderer.act(() => renderer!.unmount());
+});
+
+test('music rows hide old saved positions while podcasts show them', async () => {
+  let renderer: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(() => {
+    renderer = ReactTestRenderer.create(
+      <TrackRow item={tracks[0]} resumeAt={42} onPress={() => {}} />,
+    );
+  });
+  expect(renderer!.root.findAllByType(Text).map(node => node.props.children)).not.toContain('0:42');
+  await ReactTestRenderer.act(() => {
+    renderer!.update(
+      <TrackRow item={{ ...tracks[0], category: 'podcast' }} resumeAt={42} onPress={() => {}} />,
+    );
+  });
+  expect(renderer!.root.findAllByType(Text).map(node => node.props.children)).toContain('0:42');
+  await ReactTestRenderer.act(() => renderer!.unmount());
+});
+
+test('finishing a song clears its saved position before repeating the playlist', async () => {
+  usePlaylistStore.setState({
+    playlists: [{ id: 'p', name: 'Solo', itemIds: ['a'] }],
+  });
+  usePlayerStore.getState().setRepeat('playlist');
+  await playPlaylist('p', tracks.slice(0, 1), false);
+  useLibraryStore.getState().setPosition('a', 90);
+  await PlaybackService();
+  const listener = jest.mocked(TrackPlayer.addEventListener).mock.calls
+    .find(([event]) => event === Event.PlaybackQueueEnded)?.[1];
+  expect(listener).toBeDefined();
+  const onEnded = listener as (event: { track: number; position: number }) => Promise<void>;
+  await onEnded({ track: 0, position: 100 });
+  expect(useLibraryStore.getState().positions.a).toBe(0);
+  expect(TrackPlayer.skip).toHaveBeenLastCalledWith(0, 0);
+});
+
+test('collapsible playlist panel shows its name and all songs after advancing', async () => {
+  await playPlaylist('p', tracks.slice(0, 3), false);
+  await playNextFromQueue();
+  let renderer: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(() => {
+    renderer = ReactTestRenderer.create(<QueuePanel />);
+  });
+  const root = renderer!.root;
+  const header = root.findAll(node =>
+    node.props.accessibilityState?.expanded === false && typeof node.props.onPress === 'function',
+  )[0];
+  expect(root.findAllByType(Text).map(node => node.props.children).flat()).toContain('Road trip');
+  await ReactTestRenderer.act(() => header.props.onPress());
+  const text = root.findAllByType(Text).map(node => node.props.children);
+  expect(text).toEqual(expect.arrayContaining(['Song a', 'Song b', 'Song c']));
+  expect(text).not.toContain('Clear queue');
+  await ReactTestRenderer.act(() => renderer!.unmount());
+});
+
+test('playlist options rename and delete with confirmation', async () => {
+  let renderer: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(() => {
+    renderer = ReactTestRenderer.create(<PlaylistDetailScreen />);
+  });
+  const root = renderer!.root;
+  const button = root.findAll(node =>
+    node.props.accessibilityLabel === 'Playlist options' && typeof node.props.onPress === 'function',
+  )[0];
+  await ReactTestRenderer.act(() => button.props.onPress());
+  function pressText(text: string) {
+    const node = root.findAllByType(Text).find(element => element.props.children === text);
+    let parent = node?.parent;
+    while (parent && typeof parent.props.onPress !== 'function') {
+      parent = parent.parent;
+    }
+    expect(parent).not.toBeNull();
+    parent!.props.onPress();
+  }
+  await ReactTestRenderer.act(() => pressText('Rename playlist'));
+  await ReactTestRenderer.act(() => root.findByType(TextInput).props.onChangeText('  New name  '));
+  await ReactTestRenderer.act(() => pressText('Save'));
+  expect(usePlaylistStore.getState().playlists[0].name).toBe('New name');
+  expect(mockNavigation.setOptions).toHaveBeenLastCalledWith({ title: 'New name' });
+
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  await ReactTestRenderer.act(() => button.props.onPress());
+  await ReactTestRenderer.act(() => pressText('Delete playlist'));
+  expect(usePlaylistStore.getState().playlists).toHaveLength(1);
+  expect(alert).toHaveBeenCalledWith(
+    'Delete playlist?', expect.any(String), expect.arrayContaining([expect.objectContaining({ text: 'Delete' })]),
+  );
+  const buttons = alert.mock.calls[0][2];
+  await ReactTestRenderer.act(() => buttons?.find(b => b.text === 'Delete')?.onPress?.());
+  expect(usePlaylistStore.getState().playlists).toHaveLength(0);
+  expect(mockNavigation.goBack).toHaveBeenCalled();
+  alert.mockRestore();
+  await ReactTestRenderer.act(() => renderer!.unmount());
+});
+
+test.each([
+  ['Play', false],
+  ['Shuffle', true],
+])('%s starts the playlist and opens now playing', async (label, shuffle) => {
+  let renderer: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(() => {
+    renderer = ReactTestRenderer.create(<PlaylistDetailScreen />);
+  });
+  const text = renderer!.root.findAllByType(Text).find(node => node.props.children === label);
+  let button = text?.parent;
+  while (button && typeof button.props.onPress !== 'function') {
+    button = button.parent;
+  }
+  expect(button).not.toBeNull();
+  await ReactTestRenderer.act(async () => button!.props.onPress());
+  expect(TrackPlayer.add).toHaveBeenCalled();
+  expect(mockNavigation.navigate).toHaveBeenCalledWith('FullPlayer');
+  expect(usePlayerStore.getState().shuffle).toBe(shuffle);
+  await ReactTestRenderer.act(() => renderer!.unmount());
+});
+
+test('selecting a playlist song opens the player and preserves shuffle', async () => {
+  usePlayerStore.setState({ shuffle: true });
+  let renderer: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(() => {
+    renderer = ReactTestRenderer.create(<PlaylistDetailScreen />);
+  });
+  const rows = renderer!.root.findAllByType(TrackRow);
+  await ReactTestRenderer.act(async () => rows[1].props.onPress());
+  expect(mockNavigation.navigate).toHaveBeenCalledWith('FullPlayer');
+  expect(usePlayerStore.getState().shuffle).toBe(true);
+  expect(useQueueStore.getState().playlist?.order[0]).toBe('b');
+  let advanced = false;
+  await ReactTestRenderer.act(async () => {
+    advanced = await playNextFromQueue();
+  });
+  expect(advanced).toBe(true);
+  expect(useQueueStore.getState().playlist?.currentId).not.toBe('b');
+  await ReactTestRenderer.act(() => renderer!.unmount());
+});
+
+test('playback errors are shown instead of opening the player', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  function TestButton() {
+    const playAndOpen = usePlayAndOpen();
+    return <Text onPress={() => playAndOpen(() => Promise.reject(new Error('Audio unavailable')))}>Play</Text>;
+  }
+  let renderer: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(() => {
+    renderer = ReactTestRenderer.create(<TestButton />);
+  });
+  await ReactTestRenderer.act(async () => renderer!.root.findByType(Text).props.onPress());
+  expect(alert).toHaveBeenCalledWith('Playback error', 'Audio unavailable');
+  expect(mockNavigation.navigate).not.toHaveBeenCalled();
+  alert.mockRestore();
+  await ReactTestRenderer.act(() => renderer!.unmount());
+});
+
+test('now playing options can edit and add the current track to a playlist', async () => {
+  usePlaylistStore.setState({
+    playlists: [{ id: 'p', name: 'Road trip', itemIds: [] }],
+  });
+  usePlayerStore.setState({ repeat: 'playlist' });
+  let renderer: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(() => {
+    renderer = ReactTestRenderer.create(<FullPlayerScreen />);
+  });
+  const root = renderer!.root;
+  const text = root.findAllByType(Text).map(node => node.props.children);
+  expect(text).toContainEqual(['Repeat ', 'On']);
+  const options = root.findAll(node =>
+    node.props.accessibilityLabel === 'Track options' && typeof node.props.onPress === 'function',
+  )[0];
+  await ReactTestRenderer.act(() => options.props.onPress());
+  const playlist = root.findAllByType(Text).find(node => node.props.children === 'Road trip');
+  let playlistButton = playlist?.parent;
+  while (playlistButton && typeof playlistButton.props.onPress !== 'function') {
+    playlistButton = playlistButton.parent;
+  }
+  await ReactTestRenderer.act(() => playlistButton!.props.onPress());
+  expect(usePlaylistStore.getState().playlists[0].itemIds).toContain('a');
+
+  const edit = root.findAllByType(Text).find(node => node.props.children === 'Edit track');
+  let editButton = edit?.parent;
+  while (editButton && typeof editButton.props.onPress !== 'function') {
+    editButton = editButton.parent;
+  }
+  await ReactTestRenderer.act(() => editButton!.props.onPress());
+  expect(mockNavigation.navigate).toHaveBeenCalledWith('EditItem', { id: 'a' });
+  await ReactTestRenderer.act(() => renderer!.unmount());
+});
