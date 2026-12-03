@@ -23,6 +23,7 @@ OTOwave is an offline audio player for Android. It plays audio files stored on t
 - Select a track to open Now Playing. Its options button lets you edit the track or manage its playlist memberships.
 - Repeat playlist, playback speed, and a sleep timer.
 - Podcasts and audiobooks resume from their saved position. Music starts from the beginning when selected; pausing and resuming the current song keeps its position.
+- Set an optional start time in Edit audio; it applies the next time a track starts without changing the original file. Podcasts and audiobooks resume later saved positions when available.
 - Lock screen and notification controls.
 
 ## Tech stack

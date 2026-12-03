@@ -4,7 +4,7 @@ import { mmkvStateStorage } from '../storage/mmkv';
 import { AudioItem } from '../types/audio';
 import { useRecentStore } from './useRecentStore';
 
-export type AudioItemEdits = Partial<Pick<AudioItem, 'title' | 'artist' | 'album' | 'category'>>;
+export type AudioItemEdits = Partial<Pick<AudioItem, 'title' | 'artist' | 'album' | 'category' | 'startAt'>>;
 
 interface UserLibraryState {
   items: AudioItem[];

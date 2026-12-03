@@ -1,6 +1,7 @@
 import React from 'react';
 import ReactTestRenderer from 'react-test-renderer';
 import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
+import Slider from '@react-native-community/slider';
 import TrackPlayer, { Event } from 'react-native-track-player';
 import { QueuePanel } from '../src/components/QueuePanel';
 import { TrackRow } from '../src/components/TrackRow';
@@ -9,6 +10,8 @@ import { usePlayAndOpen } from '../src/hooks/usePlayAndOpen';
 import { PlaylistDetailScreen } from '../src/screens/PlaylistDetailScreen';
 import { FullPlayerScreen } from '../src/screens/FullPlayerScreen';
 import { HomeScreen } from '../src/screens/HomeScreen';
+import { EditItemScreen } from '../src/screens/EditItemScreen';
+import { getAudioDuration } from '../src/services/audioMetadata';
 import {
   addToQueue,
   playItem,
@@ -41,6 +44,10 @@ const mockRoute = { params: { id: 'p' } };
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => mockNavigation,
   useRoute: () => mockRoute,
+}));
+
+jest.mock('../src/services/audioMetadata', () => ({
+  getAudioDuration: jest.fn(),
 }));
 
 jest.mock('react-native-safe-area-context', () => ({
@@ -89,6 +96,7 @@ const tracks: AudioItem[] = ['a', 'b', 'c', 'd'].map(id => ({
 beforeEach(() => {
   jest.clearAllMocks();
   mockRoute.params.id = 'p';
+  jest.mocked(getAudioDuration).mockResolvedValue(200);
   useQueueStore.setState({ items: [], cycle: [], playlist: null, expanded: false });
   useRecentStore.setState({ entries: [] });
   useLibraryStore.setState({ positions: {} });
@@ -267,6 +275,73 @@ test('music starts at zero while podcasts and audiobooks resume their saved posi
   expect(TrackPlayer.skip).toHaveBeenLastCalledWith(0, 42);
   await playNextFromQueue();
   expect(TrackPlayer.skip).toHaveBeenLastCalledWith(0, 120);
+});
+
+test('custom starts apply to music and preserve later podcast and audiobook positions', async () => {
+  const music: AudioItem = { ...tracks[0], startAt: 30 };
+  const podcast: AudioItem = { ...tracks[1], category: 'podcast', startAt: 30 };
+  const audiobook: AudioItem = { ...tracks[2], category: 'audiobook', startAt: 30 };
+  useUserLibraryStore.setState({ items: [music, podcast, audiobook] });
+  useLibraryStore.setState({ positions: { a: 90, b: 10, c: 120 } });
+  await playItem(music);
+  expect(TrackPlayer.skip).toHaveBeenLastCalledWith(0, 30);
+  await playPlaylist('p', [music, podcast, audiobook], false);
+  await playNextFromQueue();
+  expect(TrackPlayer.skip).toHaveBeenLastCalledWith(0, 30);
+  await playNextFromQueue();
+  expect(TrackPlayer.skip).toHaveBeenLastCalledWith(0, 120);
+});
+
+test('queued tracks use the latest edited start time and can reset it to zero', async () => {
+  addToQueue({ ...tracks[0], startAt: 80 });
+  useUserLibraryStore.getState().updateItem('a', { startAt: 15 });
+  await playNextFromQueue();
+  expect(TrackPlayer.skip).toHaveBeenLastCalledWith(0, 15);
+  useUserLibraryStore.getState().updateItem('a', { startAt: 0 });
+  await playItem({ ...tracks[0], startAt: 80 });
+  expect(TrackPlayer.skip).toHaveBeenLastCalledWith(0, 0);
+});
+
+test('edit audio saves a chosen start time without changing playback immediately', async () => {
+  mockRoute.params.id = 'a';
+  let renderer: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(async () => {
+    renderer = ReactTestRenderer.create(<EditItemScreen />);
+  });
+  expect(getAudioDuration).toHaveBeenCalledWith(tracks[0].url);
+  const slider = renderer!.root.findByType(Slider);
+  expect(slider.props.maximumValue).toBe(199);
+  await ReactTestRenderer.act(() => slider.props.onValueChange(35));
+  const save = renderer!.root.findAllByType(Text).find(node => node.props.children === 'Save');
+  let button = save?.parent;
+  while (button && typeof button.props.onPress !== 'function') {
+    button = button.parent;
+  }
+  await ReactTestRenderer.act(() => button!.props.onPress());
+  expect(useUserLibraryStore.getState().items[0].startAt).toBe(35);
+  expect(TrackPlayer.skip).not.toHaveBeenCalled();
+  expect(mockNavigation.goBack).toHaveBeenCalled();
+  await ReactTestRenderer.act(() => renderer!.unmount());
+});
+
+test('duration errors are visible and do not erase a saved start time', async () => {
+  mockRoute.params.id = 'a';
+  useUserLibraryStore.setState({ items: [{ ...tracks[0], startAt: 25 }] });
+  jest.mocked(getAudioDuration).mockRejectedValueOnce(new Error('Audio unavailable'));
+  let renderer: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(async () => {
+    renderer = ReactTestRenderer.create(<EditItemScreen />);
+  });
+  expect(renderer!.root.findAllByType(Text).map(node => node.props.children)).toContain('Audio unavailable');
+  expect(renderer!.root.findAllByType(Slider)).toHaveLength(0);
+  const save = renderer!.root.findAllByType(Text).find(node => node.props.children === 'Save');
+  let button = save?.parent;
+  while (button && typeof button.props.onPress !== 'function') {
+    button = button.parent;
+  }
+  await ReactTestRenderer.act(() => button!.props.onPress());
+  expect(useUserLibraryStore.getState().items[0].startAt).toBe(25);
+  await ReactTestRenderer.act(() => renderer!.unmount());
 });
 
 test('resuming a paused song does not reload or seek it', async () => {

@@ -24,16 +24,17 @@ function toTrack(item: AudioItem): Track {
 // The native player only holds the track that is playing; upcoming tracks live in useQueueStore.
 async function loadAndPlay(item: AudioItem, recent?: RecentEntry): Promise<void> {
   const { rate } = usePlayerStore.getState();
-  const category = useUserLibraryStore.getState().items.find(i => i.id === item.id)?.category
-    ?? item.category;
+  const currentItem = useUserLibraryStore.getState().items.find(i => i.id === item.id) ?? item;
+  const { category } = currentItem;
   const resumeAt = category === 'music'
     ? 0
     : useLibraryStore.getState().positions[item.id] ?? 0;
+  const startAt = Math.max(currentItem.startAt ?? 0, resumeAt);
 
   await TrackPlayer.reset();
   await TrackPlayer.add(toTrack(item));
   await TrackPlayer.setRate(rate);
-  await TrackPlayer.skip(0, resumeAt);
+  await TrackPlayer.skip(0, startAt);
   await TrackPlayer.play();
   useRecentStore.getState().record(recent ?? { type: 'track', id: item.id });
 }
