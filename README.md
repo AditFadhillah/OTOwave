@@ -21,6 +21,7 @@ OTOwave is an offline audio player for Android. It plays audio files stored on t
 - Play queue with "+" to add tracks. Tapping a track in Home or Library plays it on its own; tapping one in a playlist starts playback from that track.
 - Playlists. Playing a playlist replaces the queue and shows the complete playlist in a collapsible panel above the player; tracks remain visible after playing. A track can belong to several playlists. Use the playlist options button to rename or delete a playlist.
 - Select a track to open Now Playing. Its options button lets you edit the track or manage its playlist memberships.
+- Open Lyrics in Now Playing to read, add, or edit manually entered lyrics. Lyrics are stored on the device per track and are removed when the track is removed from the library.
 - Repeat playlist, playback speed, and a sleep timer.
 - Podcasts and audiobooks resume from their saved position. Music starts from the beginning when selected; pausing and resuming the current song keeps its position.
 - Set an optional start time in Edit audio; it applies the next time a track starts without changing the original file. Podcasts and audiobooks resume later saved positions when available.

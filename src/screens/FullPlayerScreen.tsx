@@ -9,6 +9,7 @@ import TrackPlayer, {
 } from 'react-native-track-player';
 import { useLibraryItems } from '../hooks/useLibraryItems';
 import { PlaybackControls } from '../components/PlaybackControls';
+import { LyricsView } from '../components/LyricsView';
 import { AddToSheet } from '../components/AddToSheet';
 import { MoreIcon } from '../components/icons';
 import { SpeedModal } from '../components/SpeedModal';
@@ -34,12 +35,17 @@ export function FullPlayerScreen() {
   const [scrubValue, setScrubValue] = useState<number | null>(null);
   const [speedOpen, setSpeedOpen] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
+  const [lyricsOpen, setLyricsOpen] = useState(false);
 
   const rate = usePlayerStore(s => s.rate);
   const shuffle = usePlayerStore(s => s.shuffle);
   const repeat = usePlayerStore(s => s.repeat);
   const sleepEndsAt = usePlayerStore(s => s.sleepEndsAt);
   const setSleepEndsAt = usePlayerStore(s => s.setSleepEndsAt);
+
+  if (lyricsOpen) {
+    return <LyricsView track={track} onClose={() => setLyricsOpen(false)} />;
+  }
 
   if (!track) {
     return (
@@ -77,6 +83,14 @@ export function FullPlayerScreen() {
         {track.artist}
         {item?.album ? ` · ${item.album}` : ''}
       </Text>
+
+      <Pressable
+        onPress={() => setLyricsOpen(true)}
+        style={styles.lyricsButton}
+        accessibilityRole="button"
+        accessibilityLabel="Open lyrics">
+        <Text style={styles.settingText}>Lyrics</Text>
+      </Pressable>
 
       <Slider
         style={styles.slider}
@@ -212,6 +226,14 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: 4,
     marginBottom: 16,
+  },
+  lyricsButton: {
+    alignSelf: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 16,
+    backgroundColor: colors.surfaceAlt,
+    marginBottom: 8,
   },
   slider: {
     width: '100%',

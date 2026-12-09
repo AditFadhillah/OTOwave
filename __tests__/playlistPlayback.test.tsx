@@ -2,7 +2,7 @@ import React from 'react';
 import ReactTestRenderer from 'react-test-renderer';
 import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
 import Slider from '@react-native-community/slider';
-import TrackPlayer, { Event } from 'react-native-track-player';
+import TrackPlayer, { Event, useActiveTrack } from 'react-native-track-player';
 import { QueuePanel } from '../src/components/QueuePanel';
 import { TrackRow } from '../src/components/TrackRow';
 import { usePersistPosition } from '../src/hooks/usePersistPosition';
@@ -12,6 +12,7 @@ import { FullPlayerScreen } from '../src/screens/FullPlayerScreen';
 import { HomeScreen } from '../src/screens/HomeScreen';
 import { EditItemScreen } from '../src/screens/EditItemScreen';
 import { getAudioDuration } from '../src/services/audioMetadata';
+import * as playerController from '../src/services/playerController';
 import {
   addToQueue,
   playItem,
@@ -23,6 +24,7 @@ import {
 } from '../src/services/playerController';
 import PlaybackService from '../src/services/PlaybackService';
 import { useLibraryStore } from '../src/store/useLibraryStore';
+import { useLyricsStore } from '../src/store/useLyricsStore';
 import { usePlayerStore } from '../src/store/usePlayerStore';
 import { usePlaylistStore } from '../src/store/usePlaylistStore';
 import { useQueueStore } from '../src/store/useQueueStore';
@@ -100,6 +102,7 @@ beforeEach(() => {
   useQueueStore.setState({ items: [], cycle: [], playlist: null, expanded: false });
   useRecentStore.setState({ entries: [] });
   useLibraryStore.setState({ positions: {} });
+  useLyricsStore.setState({ lyrics: {} });
   usePlayerStore.setState({ repeat: 'off', shuffle: false });
   useUserLibraryStore.setState({ items: tracks });
   usePlaylistStore.setState({
@@ -150,6 +153,81 @@ test('recent history is persisted and rehydrated', async () => {
   jest.mocked(mmkvStateStorage.getItem).mockReturnValueOnce(saved);
   await useRecentStore.persist.rehydrate();
   expect(useRecentStore.getState().entries).toEqual([{ type: 'track', id: 'a' }]);
+});
+
+test('lyrics are persisted per track and removed with their library item', async () => {
+  useLyricsStore.getState().setLyrics('a', 'First line\nSecond line');
+  useLyricsStore.getState().setLyrics('b', 'Other lyrics');
+  const saved = JSON.stringify({
+    state: { lyrics: { a: 'First line\nSecond line', b: 'Other lyrics' } },
+    version: 0,
+  });
+  expect(mmkvStateStorage.setItem).toHaveBeenLastCalledWith('lyrics', saved);
+  useLyricsStore.setState({ lyrics: {} });
+  jest.mocked(mmkvStateStorage.getItem).mockReturnValueOnce(saved);
+  await useLyricsStore.persist.rehydrate();
+  expect(useLyricsStore.getState().lyrics).toEqual({ a: 'First line\nSecond line', b: 'Other lyrics' });
+  useUserLibraryStore.getState().removeItem('a');
+  expect(useLyricsStore.getState().lyrics).toEqual({ b: 'Other lyrics' });
+  useLyricsStore.getState().setLyrics('b', '  ');
+  expect(useLyricsStore.getState().lyrics).toEqual({});
+});
+
+test('lyrics view keeps controls and saves drafts to the original track when playback changes', async () => {
+  const previous = jest.spyOn(playerController, 'skipToPreviousItem').mockResolvedValue();
+  const playPause = jest.spyOn(playerController, 'togglePlayPause').mockResolvedValue();
+  const next = jest.spyOn(playerController, 'skipToNextItem').mockResolvedValue(true);
+  const activeTrack = jest.mocked(useActiveTrack);
+  activeTrack.mockReturnValue({ id: 'a', url: 'file://a', title: 'Song a', artist: 'Artist' });
+  useLyricsStore.getState().setLyrics('b', 'Lyrics for b');
+  let renderer: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(() => {
+    renderer = ReactTestRenderer.create(<FullPlayerScreen />);
+  });
+  const root = renderer!.root;
+  function pressLabel(label: string) {
+    const button = root.findAll(node =>
+      node.props.accessibilityLabel === label && typeof node.props.onPress === 'function',
+    )[0];
+    expect(button).toBeDefined();
+    button.props.onPress();
+  }
+  function pressText(text: string) {
+    const node = root.findAllByType(Text).find(element => element.props.children === text);
+    let parent = node?.parent;
+    while (parent && typeof parent.props.onPress !== 'function') {
+      parent = parent.parent;
+    }
+    expect(parent).not.toBeNull();
+    parent!.props.onPress();
+  }
+  await ReactTestRenderer.act(() => pressLabel('Open lyrics'));
+  expect(root.findAllByType(Text).map(node => node.props.children)).toContain('No lyrics yet. Use the options menu to add them.');
+  await ReactTestRenderer.act(() => pressLabel('Previous'));
+  await ReactTestRenderer.act(() => pressLabel('Play'));
+  await ReactTestRenderer.act(() => pressLabel('Next'));
+  expect(previous).toHaveBeenCalledTimes(1);
+  expect(playPause).toHaveBeenCalledTimes(1);
+  expect(next).toHaveBeenCalledTimes(1);
+  await ReactTestRenderer.act(() => pressLabel('Lyrics options'));
+  await ReactTestRenderer.act(() => pressText('Edit lyrics'));
+  await ReactTestRenderer.act(() => root.findByProps({ accessibilityLabel: 'Lyrics text' }).props.onChangeText('Lyrics for a'));
+
+  activeTrack.mockReturnValue(undefined);
+  await ReactTestRenderer.act(() => renderer!.update(<FullPlayerScreen />));
+  expect(root.findByProps({ accessibilityLabel: 'Lyrics text' }).props.value).toBe('Lyrics for a');
+  activeTrack.mockReturnValue({ id: 'b', url: 'file://b', title: 'Song b', artist: 'Artist' });
+  await ReactTestRenderer.act(() => renderer!.update(<FullPlayerScreen />));
+  await ReactTestRenderer.act(() => pressText('Save'));
+  expect(useLyricsStore.getState().lyrics).toEqual({ a: 'Lyrics for a', b: 'Lyrics for b' });
+  expect(root.findAllByType(Text).map(node => node.props.children)).toContain('Lyrics for b');
+  await ReactTestRenderer.act(() => pressLabel('Close lyrics'));
+  expect(root.findAll(node => node.props.accessibilityLabel === 'Open lyrics').length).toBeGreaterThan(0);
+  await ReactTestRenderer.act(() => renderer!.unmount());
+  activeTrack.mockReturnValue({ id: 'a', url: 'file://a', title: 'Song a', artist: 'Artist' });
+  previous.mockRestore();
+  playPause.mockRestore();
+  next.mockRestore();
 });
 
 test('home recent cards open playlists with a back route or play a track', async () => {

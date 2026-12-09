@@ -3,6 +3,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { mmkvStateStorage } from '../storage/mmkv';
 import { AudioItem } from '../types/audio';
 import { useRecentStore } from './useRecentStore';
+import { useLyricsStore } from './useLyricsStore';
 
 export type AudioItemEdits = Partial<Pick<AudioItem, 'title' | 'artist' | 'album' | 'category' | 'startAt'>>;
 
@@ -26,6 +27,7 @@ export const useUserLibraryStore = create<UserLibraryState>()(
       removeItem: id => {
         set(state => ({ items: state.items.filter(item => item.id !== id) }));
         useRecentStore.getState().remove({ type: 'track', id });
+        useLyricsStore.getState().removeLyrics(id);
       },
     }),
     {
