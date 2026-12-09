@@ -60,9 +60,21 @@ The `postinstall` script runs `patch-package` to apply the React Native Track Pl
    This uses the already-running Metro server. If multiple Android targets are connected, set `$deviceSerial` to the intended serial shown by `adb devices` and specify the device:
 
    ```powershell
-   $deviceSerial = "YOUR_DEVICE_SERIAL"
+   $deviceSerial = "3B15CW002WB00000"
    npx react-native run-android --no-packager --deviceId $deviceSerial
    ```
+   cd C:\Users\fadhi\PROJECTS\OTOwave
+   $deviceSerial = "3B15CW002WB00000"
+   adb -s $deviceSerial reverse tcp:8081 tcp:8081
+   npx react-native run-android --no-packager --device $deviceSerial
+
+   $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+   $env:Path += ";$env:ANDROID_HOME\platform-tools"
+   .\gradlew.bat -p android assembleRelease
+
+   $deviceSerial = "3B15CW002WB00000"
+   adb -s $deviceSerial install -r .\app\build\outputs\apk\release\app-release.apk
+   
 
 5. Open OTOwave on the device. Keep Metro running while using this debug build. JavaScript and TypeScript changes can usually be previewed with Fast Refresh; native Android or native-dependency changes require another build/install with `run-android`.
 

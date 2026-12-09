@@ -5,6 +5,7 @@ import { useQueueStore } from '../store/useQueueStore';
 import { usePlayerStore, RepeatSetting } from '../store/usePlayerStore';
 import { usePlaylistStore } from '../store/usePlaylistStore';
 import { useUserLibraryStore } from '../store/useUserLibraryStore';
+import { useHistoryStore } from '../store/useHistoryStore';
 import { useRecentStore, type RecentEntry } from '../store/useRecentStore';
 
 export const JUMP_SECONDS = 10;
@@ -36,6 +37,7 @@ async function loadAndPlay(item: AudioItem, recent?: RecentEntry): Promise<void>
   await TrackPlayer.setRate(rate);
   await TrackPlayer.skip(0, startAt);
   await TrackPlayer.play();
+  useHistoryStore.getState().push(item.id);
   useRecentStore.getState().record(recent ?? { type: 'track', id: item.id });
 }
 
@@ -237,7 +239,26 @@ export function skipToNextItem(): Promise<boolean> {
   return playNextFromQueue();
 }
 
-// Only one track is loaded natively, so "previous" restarts the current track.
-export function skipToPreviousItem(): Promise<void> {
-  return TrackPlayer.seekTo(0);
+const RESTART_THRESHOLD_SECONDS = 3;
+
+// Restarts the track when it has played a while; otherwise plays the previous track from history.
+export async function skipToPreviousItem(): Promise<void> {
+  const { position } = await TrackPlayer.getProgress();
+  const library = useUserLibraryStore.getState().items;
+  const hasPrevious = useHistoryStore.getState().ids.slice(1).some(id => library.some(i => i.id === id));
+  if (position > RESTART_THRESHOLD_SECONDS || !hasPrevious) {
+    await TrackPlayer.seekTo(0);
+    return;
+  }
+  const previousId = useHistoryStore.getState().popPrevious(id => library.some(i => i.id === id));
+  const item = library.find(i => i.id === previousId);
+  if (!item) {
+    await TrackPlayer.seekTo(0);
+    return;
+  }
+  const playlist = useQueueStore.getState().playlist;
+  if (playlist?.order.includes(item.id)) {
+    useQueueStore.getState().setPlaylist({ ...playlist, currentId: item.id });
+  }
+  await loadAndPlay(item, playlist?.order.includes(item.id) ? { type: 'playlist', id: playlist.id } : undefined);
 }
