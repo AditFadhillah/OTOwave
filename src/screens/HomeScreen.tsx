@@ -51,6 +51,7 @@ export function HomeScreen() {
                           onPress={() => navigation.navigate('Playlists', {
                             screen: 'PlaylistDetail',
                             params: { id: playlist.id },
+                            initial: false,
                           })}>
                           <Text style={styles.recentTitle} numberOfLines={2}>{playlist.name}</Text>
                           <Text style={styles.recentSubtitle}>Playlist</Text>

@@ -152,7 +152,7 @@ test('recent history is persisted and rehydrated', async () => {
   expect(useRecentStore.getState().entries).toEqual([{ type: 'track', id: 'a' }]);
 });
 
-test('home recent cards open the playlist page or play a track', async () => {
+test('home recent cards open playlists with a back route or play a track', async () => {
   await playItem(tracks[3]);
   await playPlaylist('p', tracks.slice(0, 3), false);
   let renderer: ReactTestRenderer.ReactTestRenderer;
@@ -169,6 +169,7 @@ test('home recent cards open the playlist page or play a track', async () => {
   expect(mockNavigation.navigate).toHaveBeenLastCalledWith('Playlists', {
     screen: 'PlaylistDetail',
     params: { id: 'p' },
+    initial: false,
   });
   const track = root.findAll(node =>
     node.props.accessibilityLabel === 'Play Song d' && typeof node.props.onPress === 'function',
