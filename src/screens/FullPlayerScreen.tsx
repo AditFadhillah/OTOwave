@@ -123,11 +123,13 @@ export function FullPlayerScreen() {
         <Pressable onPress={() => setSpeedOpen(true)} style={styles.setting} accessibilityRole="button">
           <Text style={styles.settingText} numberOfLines={1} adjustsFontSizeToFit>Speed {rate}x</Text>
         </Pressable>
-        <Pressable onPress={toggleShuffle} style={styles.setting} accessibilityRole="button">
-          <Text style={styles.settingText} numberOfLines={1} adjustsFontSizeToFit>Shuffle {shuffle ? 'On' : 'Off'}</Text>
+        <Pressable onPress={toggleShuffle} style={styles.setting} accessibilityRole="switch"
+          accessibilityLabel="Shuffle" accessibilityState={{ checked: shuffle }}>
+          <Text style={[styles.settingText, shuffle && styles.activeText]} numberOfLines={1} adjustsFontSizeToFit>Shuffle</Text>
         </Pressable>
-        <Pressable onPress={() => setRepeatSetting(nextRepeat)} style={styles.setting} accessibilityRole="button">
-          <Text style={styles.settingText} numberOfLines={1} adjustsFontSizeToFit>Repeat {repeat === 'playlist' ? 'On' : 'Off'}</Text>
+        <Pressable onPress={() => setRepeatSetting(nextRepeat)} style={styles.setting} accessibilityRole="switch"
+          accessibilityLabel="Repeat" accessibilityState={{ checked: repeat === 'playlist' }}>
+          <Text style={[styles.settingText, repeat === 'playlist' && styles.activeText]} numberOfLines={1} adjustsFontSizeToFit>Repeat</Text>
         </Pressable>
         <Pressable onPress={() => setSleepOpen(true)} style={styles.setting} accessibilityRole="button"
           accessibilityLabel={sleepEndsAt ? 'Sleep timer active' : 'Sleep timer'}>

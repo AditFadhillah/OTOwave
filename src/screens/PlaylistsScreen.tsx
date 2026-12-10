@@ -3,6 +3,8 @@ import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-na
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { usePlaylistStore } from '../store/usePlaylistStore';
+import { MoreIcon } from '../components/icons';
+import { PlaylistOptionsSheet } from '../components/PlaylistOptionsSheet';
 import type { PlaylistStackParamList } from '../navigation/types';
 import { colors } from '../theme';
 
@@ -11,6 +13,8 @@ export function PlaylistsScreen() {
   const playlists = usePlaylistStore(s => s.playlists);
   const createPlaylist = usePlaylistStore(s => s.createPlaylist);
   const [name, setName] = useState('');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selectedPlaylist = playlists.find(playlist => playlist.id === selectedId);
 
   function create() {
     const trimmed = name.trim();
@@ -47,18 +51,29 @@ export function PlaylistsScreen() {
           </Text>
         }
         renderItem={({ item }) => (
-          <Pressable
-            onPress={() => navigation.navigate('PlaylistDetail', { id: item.id })}
-            style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-            <Text style={styles.rowTitle} numberOfLines={1}>
-              {item.name}
-            </Text>
-            <Text style={styles.rowMeta}>
-              {item.itemIds.length} {item.itemIds.length === 1 ? 'track' : 'tracks'}
-            </Text>
-          </Pressable>
+          <View style={styles.row}>
+            <Pressable
+              onPress={() => navigation.navigate('PlaylistDetail', { id: item.id })}
+              style={({ pressed }) => [styles.rowMain, pressed && styles.pressed]}
+              accessibilityRole="button"
+              accessibilityLabel={`Open playlist ${item.name}`}>
+              <Text style={styles.rowTitle} numberOfLines={1}>
+                {item.name}
+              </Text>
+              <Text style={styles.rowMeta}>
+                {item.itemIds.length} {item.itemIds.length === 1 ? 'track' : 'tracks'}
+              </Text>
+            </Pressable>
+            <Pressable onPress={() => setSelectedId(item.id)} style={styles.moreButton}
+              accessibilityRole="button" accessibilityLabel={`Options for playlist ${item.name}`}>
+              <MoreIcon color={colors.textMuted} />
+            </Pressable>
+          </View>
         )}
       />
+      {selectedPlaylist ? (
+        <PlaylistOptionsSheet playlist={selectedPlaylist} onClose={() => setSelectedId(null)} />
+      ) : null}
     </View>
   );
 }
@@ -98,10 +113,19 @@ const styles = StyleSheet.create({
     padding: 24,
   },
   row: {
-    paddingHorizontal: 16,
-    paddingVertical: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.surfaceAlt,
+  },
+  rowMain: {
+    flex: 1,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
+  moreButton: {
+    padding: 12,
+    marginRight: 4,
   },
   pressed: {
     backgroundColor: colors.surfaceAlt,

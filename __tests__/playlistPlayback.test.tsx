@@ -8,6 +8,7 @@ import { TrackRow } from '../src/components/TrackRow';
 import { usePersistPosition } from '../src/hooks/usePersistPosition';
 import { usePlayAndOpen } from '../src/hooks/usePlayAndOpen';
 import { PlaylistDetailScreen } from '../src/screens/PlaylistDetailScreen';
+import { PlaylistsScreen } from '../src/screens/PlaylistsScreen';
 import { FullPlayerScreen } from '../src/screens/FullPlayerScreen';
 import { HomeScreen } from '../src/screens/HomeScreen';
 import { EditItemScreen } from '../src/screens/EditItemScreen';
@@ -34,6 +35,7 @@ import { useRecentStore } from '../src/store/useRecentStore';
 import { useUserLibraryStore } from '../src/store/useUserLibraryStore';
 import { mmkvStateStorage } from '../src/storage/mmkv';
 import type { AudioItem } from '../src/types/audio';
+import { colors } from '../src/theme';
 
 jest.mock('../src/storage/mmkv', () => ({
   mmkvStateStorage: {
@@ -904,6 +906,62 @@ test('playlist options rename and delete with confirmation', async () => {
   await ReactTestRenderer.act(() => renderer!.unmount());
 });
 
+test('playlist list menus rename or delete only the selected playlist', async () => {
+  usePlaylistStore.setState({ playlists: [
+    { id: 'p', name: 'Road trip', itemIds: ['a'] },
+    { id: 'q', name: 'Favorites', itemIds: ['b'] },
+  ] });
+  useRecentStore.setState({ entries: [{ type: 'playlist', id: 'q' }] });
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  let renderer: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(() => { renderer = ReactTestRenderer.create(<PlaylistsScreen />); });
+  const root = renderer!.root;
+  const pressLabel = (label: string) => {
+    const button = root.findAll(node => node.props.accessibilityLabel === label && typeof node.props.onPress === 'function')[0];
+    expect(button).toBeDefined();
+    button.props.onPress();
+  };
+  await ReactTestRenderer.act(() => pressLabel('Options for playlist Favorites'));
+  expect(mockNavigation.navigate).not.toHaveBeenCalled();
+  await ReactTestRenderer.act(() => pressScreenText(root, 'Rename playlist'));
+  await ReactTestRenderer.act(() => root.findByProps({ accessibilityLabel: 'Playlist name' }).props.onChangeText('  New favorites  '));
+  await ReactTestRenderer.act(() => pressScreenText(root, 'Save'));
+  expect(usePlaylistStore.getState().playlists.map(playlist => playlist.name)).toEqual(['Road trip', 'New favorites']);
+  await ReactTestRenderer.act(() => pressLabel('Open playlist Road trip'));
+  expect(mockNavigation.navigate).toHaveBeenLastCalledWith('PlaylistDetail', { id: 'p' });
+
+  await ReactTestRenderer.act(() => pressLabel('Options for playlist New favorites'));
+  await ReactTestRenderer.act(() => pressScreenText(root, 'Delete playlist'));
+  expect(usePlaylistStore.getState().playlists).toHaveLength(2);
+  const buttons = alert.mock.calls[0][2];
+  await ReactTestRenderer.act(() => buttons?.find(button => button.text === 'Delete')?.onPress?.());
+  expect(usePlaylistStore.getState().playlists.map(playlist => playlist.id)).toEqual(['p']);
+  expect(useUserLibraryStore.getState().items.map(item => item.id)).toEqual(['a', 'b', 'c', 'd']);
+  expect(useRecentStore.getState().entries).toEqual([]);
+  expect(mockNavigation.goBack).not.toHaveBeenCalled();
+  await ReactTestRenderer.act(() => renderer!.unmount());
+  alert.mockRestore();
+});
+
+test('shuffle and repeat labels reflect active state with color and accessibility', async () => {
+  let renderer: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(() => { renderer = ReactTestRenderer.create(<FullPlayerScreen />); });
+  const root = renderer!.root;
+  for (const label of ['Shuffle', 'Repeat']) {
+    const button = () => root.findAll(node => node.props.accessibilityLabel === label && typeof node.props.onPress === 'function')[0];
+    const text = () => root.findAllByType(Text).find(node => node.props.children === label)!;
+    expect(button().props.accessibilityState.checked).toBe(false);
+    expect(StyleSheet.flatten(text().props.style).color).toBe(colors.text);
+    await ReactTestRenderer.act(() => button().props.onPress());
+    expect(button().props.accessibilityState.checked).toBe(true);
+    expect(StyleSheet.flatten(text().props.style).color).toBe(colors.accent);
+    await ReactTestRenderer.act(() => button().props.onPress());
+    expect(button().props.accessibilityState.checked).toBe(false);
+    expect(StyleSheet.flatten(text().props.style).color).toBe(colors.text);
+  }
+  await ReactTestRenderer.act(() => renderer!.unmount());
+});
+
 test.each([
   ['Play', false],
   ['Shuffle', true],
@@ -973,7 +1031,7 @@ test('now playing options can edit and add the current track to a playlist', asy
   });
   const root = renderer!.root;
   const text = root.findAllByType(Text).map(node => node.props.children);
-  expect(text).toContainEqual(['Repeat ', 'On']);
+  expect(text).toContain('Repeat');
   const options = root.findAll(node =>
     node.props.accessibilityLabel === 'Track options' && typeof node.props.onPress === 'function',
   )[0];

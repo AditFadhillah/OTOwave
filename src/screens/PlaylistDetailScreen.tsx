@@ -1,8 +1,7 @@
 import { useLayoutEffect, useState } from 'react';
-import { Alert, FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useNavigation, useRoute, type CompositeNavigationProp, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePlaylistStore } from '../store/usePlaylistStore';
 import { useUserLibraryStore } from '../store/useUserLibraryStore';
 import { useLibraryStore } from '../store/useLibraryStore';
@@ -13,6 +12,7 @@ import { usePlayAndOpen } from '../hooks/usePlayAndOpen';
 import type { PlaylistStackParamList, RootStackParamList } from '../navigation/types';
 import type { AudioItem } from '../types/audio';
 import { TrackRow } from '../components/TrackRow';
+import { PlaylistOptionsSheet } from '../components/PlaylistOptionsSheet';
 import { MoreIcon } from '../components/icons';
 import { colors } from '../theme';
 
@@ -23,15 +23,10 @@ export function PlaylistDetailScreen() {
   >>();
   const { params } = useRoute<RouteProp<PlaylistStackParamList, 'PlaylistDetail'>>();
   const playlist = usePlaylistStore(s => s.playlists.find(p => p.id === params.id));
-  const deletePlaylist = usePlaylistStore(s => s.deletePlaylist);
-  const renamePlaylist = usePlaylistStore(s => s.renamePlaylist);
   const libraryItems = useUserLibraryStore(s => s.items);
   const positions = useLibraryStore(s => s.positions);
   const playAndOpen = usePlayAndOpen();
-  const insets = useSafeAreaInsets();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [renaming, setRenaming] = useState(false);
-  const [newName, setNewName] = useState('');
 
   const name = playlist?.name;
   useLayoutEffect(() => {
@@ -49,26 +44,6 @@ export function PlaylistDetailScreen() {
   const tracks = playlist.itemIds
     .map(id => libraryItems.find(i => i.id === id))
     .filter((i): i is AudioItem => Boolean(i && !i.missing));
-
-  function confirmDelete() {
-    setMenuOpen(false);
-    Alert.alert('Delete playlist?', 'Tracks stay in your library.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: () => {
-          deletePlaylist(params.id);
-          navigation.goBack();
-        },
-      },
-    ]);
-  }
-
-  function closeMenu() {
-    setMenuOpen(false);
-    setRenaming(false);
-  }
 
   function selectTrack(item: AudioItem) {
     playAndOpen(() => {
@@ -120,58 +95,9 @@ export function PlaylistDetailScreen() {
           />
         )}
       />
-      <Modal visible={menuOpen} transparent animationType="slide" onRequestClose={closeMenu}>
-        <Pressable style={styles.backdrop} onPress={closeMenu} accessibilityLabel="Close playlist options" />
-        <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 24) }]}>
-          <Text style={styles.sheetHeading}>{renaming ? 'Rename playlist' : playlist.name}</Text>
-          {renaming ? (
-            <>
-              <TextInput
-                style={styles.input}
-                value={newName}
-                onChangeText={setNewName}
-                autoFocus
-                accessibilityLabel="Playlist name"
-                returnKeyType="done"
-                onSubmitEditing={() => {
-                  if (newName.trim()) {
-                    renamePlaylist(playlist.id, newName.trim());
-                    closeMenu();
-                  }
-                }}
-              />
-              <Pressable
-                style={styles.option}
-                disabled={!newName.trim()}
-                onPress={() => {
-                  renamePlaylist(playlist.id, newName.trim());
-                  closeMenu();
-                }}
-                accessibilityRole="button">
-                <Text style={[styles.optionText, !newName.trim() && styles.disabled]}>Save</Text>
-              </Pressable>
-              <Pressable style={styles.option} onPress={closeMenu} accessibilityRole="button">
-                <Text style={styles.optionText}>Cancel</Text>
-              </Pressable>
-            </>
-          ) : (
-            <>
-              <Pressable
-                style={styles.option}
-                onPress={() => {
-                  setNewName(playlist.name);
-                  setRenaming(true);
-                }}
-                accessibilityRole="button">
-                <Text style={styles.optionText}>Rename playlist</Text>
-              </Pressable>
-              <Pressable style={styles.option} onPress={confirmDelete} accessibilityRole="button">
-                <Text style={styles.deleteText}>Delete playlist</Text>
-              </Pressable>
-            </>
-          )}
-        </View>
-      </Modal>
+      {menuOpen ? (
+        <PlaylistOptionsSheet playlist={playlist} onClose={() => setMenuOpen(false)} onDeleted={() => navigation.goBack()} />
+      ) : null}
     </View>
   );
 }
@@ -221,42 +147,5 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     textAlign: 'center',
     padding: 24,
-  },
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-  },
-  sheet: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
-    paddingHorizontal: 16,
-    paddingTop: 16,
-  },
-  sheetHeading: {
-    color: colors.text,
-    fontSize: 16,
-    fontWeight: '700',
-    marginBottom: 8,
-  },
-  input: {
-    backgroundColor: colors.surfaceAlt,
-    color: colors.text,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 16,
-  },
-  option: {
-    paddingVertical: 12,
-  },
-  optionText: {
-    color: colors.text,
-    fontSize: 16,
-  },
-  deleteText: {
-    color: colors.danger,
-    fontWeight: '600',
-    fontSize: 16,
   },
 });
