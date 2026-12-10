@@ -23,13 +23,15 @@ export const useUserLibraryStore = create<UserLibraryState>()(
         set(state => ({ items: [...state.items, ...newItems] })),
       updateItem: (id, edits) =>
         set(state => ({
-          items: state.items.map(item => (item.id === id ? { ...item, ...edits } : item)),
+          items: state.items.map(item => (item.id === id ? { ...item, ...edits, updatedAt: Date.now() } : item)),
         })),
       updateCategories: (ids, category) =>
         set(state => {
           const selected = new Set(ids);
           return {
-            items: state.items.map(item => selected.has(item.id) ? { ...item, category } : item),
+            items: state.items.map(item => selected.has(item.id) && item.category !== category
+              ? { ...item, category, updatedAt: Date.now() }
+              : item),
           };
         }),
       removeItem: id => {

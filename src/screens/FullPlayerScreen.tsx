@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Image, ScrollView, StyleSheet, Pressable, Text, View } from 'react-native';
+import { Image, Modal, ScrollView, StyleSheet, Pressable, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Slider from '@react-native-community/slider';
@@ -37,6 +37,7 @@ export function FullPlayerScreen() {
   const { position, duration } = useProgress(500);
   const [scrubValue, setScrubValue] = useState<number | null>(null);
   const [speedOpen, setSpeedOpen] = useState(false);
+  const [sleepOpen, setSleepOpen] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [lyricsOpen, setLyricsOpen] = useState(false);
 
@@ -119,33 +120,41 @@ export function FullPlayerScreen() {
       </View>
 
       <View style={styles.settingsRow}>
-        <Pressable onPress={() => setSpeedOpen(true)} style={styles.setting}>
-          <Text style={styles.settingText}>Speed {rate}x</Text>
+        <Pressable onPress={() => setSpeedOpen(true)} style={styles.setting} accessibilityRole="button">
+          <Text style={styles.settingText} numberOfLines={1} adjustsFontSizeToFit>Speed {rate}x</Text>
         </Pressable>
-        <Pressable onPress={toggleShuffle} style={styles.setting}>
-          <Text style={styles.settingText}>Shuffle {shuffle ? 'On' : 'Off'}</Text>
+        <Pressable onPress={toggleShuffle} style={styles.setting} accessibilityRole="button">
+          <Text style={styles.settingText} numberOfLines={1} adjustsFontSizeToFit>Shuffle {shuffle ? 'On' : 'Off'}</Text>
         </Pressable>
-        <Pressable onPress={() => setRepeatSetting(nextRepeat)} style={styles.setting}>
-          <Text style={styles.settingText}>Repeat {repeat === 'playlist' ? 'On' : 'Off'}</Text>
+        <Pressable onPress={() => setRepeatSetting(nextRepeat)} style={styles.setting} accessibilityRole="button">
+          <Text style={styles.settingText} numberOfLines={1} adjustsFontSizeToFit>Repeat {repeat === 'playlist' ? 'On' : 'Off'}</Text>
+        </Pressable>
+        <Pressable onPress={() => setSleepOpen(true)} style={styles.setting} accessibilityRole="button"
+          accessibilityLabel={sleepEndsAt ? 'Sleep timer active' : 'Sleep timer'}>
+          <Text style={[styles.settingText, sleepEndsAt !== null && styles.activeText]}>Sleep</Text>
         </Pressable>
       </View>
 
-      <Text style={styles.sectionLabel}>
-        Sleep timer{sleepEndsAt ? ` · ends ${formatTime((sleepEndsAt - Date.now()) / 1000)} from now` : ''}
-      </Text>
-      <View style={styles.settingsRow}>
-        <Pressable onPress={() => setSleepEndsAt(null)} style={styles.setting}>
-          <Text style={styles.settingText}>Off</Text>
-        </Pressable>
-        {SLEEP_OPTIONS_MINUTES.map(minutes => (
-          <Pressable
-            key={minutes}
-            onPress={() => setSleepEndsAt(Date.now() + minutes * 60_000)}
-            style={styles.setting}>
-            <Text style={styles.settingText}>{minutes} min</Text>
-          </Pressable>
-        ))}
-      </View>
+      <Modal transparent visible={sleepOpen} animationType="fade" onRequestClose={() => setSleepOpen(false)}>
+        <View style={styles.modalBackdrop}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setSleepOpen(false)} accessibilityLabel="Close sleep timer" />
+          <View style={styles.modalSheet}>
+            <Text style={styles.modalHeading}>Sleep timer</Text>
+            {sleepEndsAt ? (
+              <Text style={styles.modalHint}>Ends in {formatTime(Math.max(0, (sleepEndsAt - Date.now()) / 1000))}</Text>
+            ) : null}
+            {[0, ...SLEEP_OPTIONS_MINUTES].map(minutes => (
+              <Pressable key={minutes} style={styles.modalOption} accessibilityRole="button"
+                onPress={() => {
+                  setSleepEndsAt(minutes ? Date.now() + minutes * 60_000 : null);
+                  setSleepOpen(false);
+                }}>
+                <Text style={styles.modalOptionText}>{minutes ? `${minutes} min` : 'Off'}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      </Modal>
 
       {item?.chapters ? (
         <View style={styles.chapters}>
@@ -255,12 +264,14 @@ const styles = StyleSheet.create({
   },
   settingsRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
     marginTop: 8,
   },
   setting: {
-    paddingHorizontal: 12,
+    flex: 1,
+    minWidth: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 2,
     paddingVertical: 8,
     borderRadius: 16,
     backgroundColor: colors.surfaceAlt,
@@ -269,6 +280,36 @@ const styles = StyleSheet.create({
   settingText: {
     color: colors.text,
     fontSize: 13,
+  },
+  activeText: {
+    color: colors.accent,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    justifyContent: 'center',
+    padding: 32,
+  },
+  modalSheet: {
+    backgroundColor: colors.surface,
+    borderRadius: 12,
+    padding: 16,
+  },
+  modalHeading: {
+    color: colors.text,
+    fontSize: 18,
+    fontWeight: '600',
+    marginBottom: 8,
+  },
+  modalHint: {
+    color: colors.textMuted,
+  },
+  modalOption: {
+    paddingVertical: 12,
+  },
+  modalOptionText: {
+    color: colors.text,
+    fontSize: 16,
   },
   sectionLabel: {
     color: colors.textMuted,

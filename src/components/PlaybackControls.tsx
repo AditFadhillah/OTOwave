@@ -58,7 +58,8 @@ const styles = StyleSheet.create({
   },
   primary: {
     backgroundColor: colors.accent,
-    paddingHorizontal: 24,
+    width: 76,
+    alignItems: 'center',
   },
   primaryLabel: {
     color: colors.background,

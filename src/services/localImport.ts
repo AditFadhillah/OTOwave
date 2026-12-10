@@ -48,6 +48,7 @@ export async function pickLocalAudio(category: AudioCategory): Promise<AudioItem
       artist: '',
       duration: 0,
       category,
+      updatedAt: timestamp,
     });
   });
   return items;

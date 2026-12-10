@@ -5,7 +5,7 @@ import { useUserLibraryStore } from '../store/useUserLibraryStore';
 import type { AudioItem, Chapter } from '../types/audio';
 import { isAudioCategory } from '../types/audio';
 
-type SavedTrack = Pick<AudioItem, 'id' | 'title' | 'artist' | 'album' | 'category' | 'duration' | 'startAt' | 'chapters'> & {
+type SavedTrack = Pick<AudioItem, 'id' | 'title' | 'artist' | 'album' | 'category' | 'duration' | 'startAt' | 'chapters' | 'updatedAt'> & {
   fingerprint: string;
   lyrics: string | null;
 };
@@ -38,6 +38,7 @@ function parseBackup(text: string): LibraryBackup {
         typeof track.artist !== 'string' || (track.album !== undefined && typeof track.album !== 'string') ||
         !isAudioCategory(track.category) ||
         typeof track.duration !== 'number' || !Number.isFinite(track.duration) || track.duration < 0 ||
+        (track.updatedAt !== undefined && (typeof track.updatedAt !== 'number' || !Number.isFinite(track.updatedAt) || track.updatedAt < 0)) ||
         (track.startAt !== undefined && (typeof track.startAt !== 'number' || !Number.isFinite(track.startAt) || track.startAt < 0)) ||
         typeof track.fingerprint !== 'string' || !/^[a-f0-9]{64}$/.test(track.fingerprint) ||
         (track.lyrics !== null && typeof track.lyrics !== 'string') ||
@@ -66,6 +67,7 @@ function parseBackup(text: string): LibraryBackup {
       album: track.album,
       category: track.category,
       duration: track.duration,
+      ...(track.updatedAt !== undefined ? { updatedAt: track.updatedAt } : {}),
       startAt: track.startAt,
       chapters,
       fingerprint: track.fingerprint,
@@ -98,6 +100,7 @@ export async function exportLibraryBackup(): Promise<'exported' | 'cancelled'> {
     album: item.album,
     category: item.category,
     duration: item.duration,
+    updatedAt: item.updatedAt,
     startAt: item.startAt,
     chapters: item.chapters,
     fingerprint: item.fingerprint ?? item.media?.fingerprint,

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { Alert, FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -9,9 +9,11 @@ import { useUserLibraryStore } from '../store/useUserLibraryStore';
 import { usePlaylistStore } from '../store/usePlaylistStore';
 import { usePlayAndOpen } from '../hooks/usePlayAndOpen';
 import { TrackRow } from '../components/TrackRow';
+import { MoreIcon } from '../components/icons';
 import type { RootStackParamList } from '../navigation/types';
 import { AUDIO_CATEGORY_OPTIONS, type AudioCategory, type AudioLabel } from '../types/audio';
 import { colors } from '../theme';
+import { sortLibrary, type LibrarySort } from '../utils/sortLibrary';
 
 const LABELS: { value: AudioLabel | 'all'; label: string }[] = [
   { value: 'all', label: 'All types' },
@@ -22,11 +24,30 @@ const LABELS: { value: AudioLabel | 'all'; label: string }[] = [
   { value: 'notification', label: 'Notifications' },
 ];
 
+const SORT_OPTIONS: { value: LibrarySort; label: string }[] = [
+  { value: 'original', label: 'Default order' },
+  { value: 'title', label: 'Title A–Z' },
+  { value: 'recent', label: 'Recently changed or downloaded' },
+  { value: 'artist', label: 'Artist / author A–Z' },
+  { value: 'duration', label: 'Length (shortest first)' },
+];
+
+function sortHeader(onPress: () => void) {
+  return () => (
+    <Pressable onPress={onPress} style={styles.headerButton}
+      accessibilityRole="button" accessibilityLabel="Sort library">
+      <MoreIcon color={colors.text} />
+    </Pressable>
+  );
+}
+
 export function LibraryScreen() {
   const playAndOpen = usePlayAndOpen();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const insets = useSafeAreaInsets();
   const [label, setLabel] = useState<AudioLabel | 'all'>('all');
+  const [sort, setSort] = useState<LibrarySort>('original');
+  const [sortOpen, setSortOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [selectionMenu, setSelectionMenu] = useState<'category' | 'playlist' | null>(null);
   const positions = useLibraryStore(s => s.positions);
@@ -38,9 +59,15 @@ export function LibraryScreen() {
   const selectionMode = selectedIds.size > 0;
 
   const items = useMemo(
-    () => allItems.filter(item => label === 'all' || item.category === label),
-    [allItems, label],
+    () => sortLibrary(allItems.filter(item => label === 'all' || item.category === label), sort),
+    [allItems, label, sort],
   );
+
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: sortHeader(() => setSortOpen(true)),
+    });
+  }, [navigation]);
 
   useEffect(() => {
     const availableIds = new Set(allItems.map(item => item.id));
@@ -144,6 +171,19 @@ export function LibraryScreen() {
           </Text>
         }
       />
+      <Modal visible={sortOpen} transparent animationType="slide" onRequestClose={() => setSortOpen(false)}>
+        <Pressable style={styles.backdrop} onPress={() => setSortOpen(false)} accessibilityLabel="Close sort options" />
+        <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 24) }]}>
+          <Text style={styles.sheetHeading}>Sort library</Text>
+          {SORT_OPTIONS.map(option => (
+            <Pressable key={option.value} style={styles.categoryOption}
+              onPress={() => { setSort(option.value); setSortOpen(false); }}
+              accessibilityRole="radio" accessibilityState={{ selected: sort === option.value }}>
+              <Text style={[styles.categoryText, sort === option.value && styles.sortSelected]}>{option.label}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </Modal>
       <Modal visible={selectionMenu !== null && selectionMode} transparent animationType="slide" onRequestClose={() => setSelectionMenu(null)}>
         <Pressable style={styles.backdrop} onPress={() => setSelectionMenu(null)} accessibilityLabel="Close selection options" />
         <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 24) }]}>
@@ -185,6 +225,9 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
     paddingTop: 16,
+  },
+  headerButton: {
+    padding: 12,
   },
   labelScroll: {
     flexGrow: 0,
@@ -258,6 +301,10 @@ const styles = StyleSheet.create({
   categoryText: {
     color: colors.text,
     fontSize: 16,
+  },
+  sortSelected: {
+    color: colors.accent,
+    fontWeight: '700',
   },
   empty: {
     color: colors.textMuted,

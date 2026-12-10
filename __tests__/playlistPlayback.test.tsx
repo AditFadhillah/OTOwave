@@ -1,6 +1,6 @@
 import React from 'react';
 import ReactTestRenderer from 'react-test-renderer';
-import { Alert, FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, FlatList, Image, Modal, StyleSheet, Text, TextInput, View } from 'react-native';
 import Slider from '@react-native-community/slider';
 import TrackPlayer, { Event, useActiveTrack } from 'react-native-track-player';
 import { QueuePanel } from '../src/components/QueuePanel';
@@ -13,6 +13,7 @@ import { HomeScreen } from '../src/screens/HomeScreen';
 import { EditItemScreen } from '../src/screens/EditItemScreen';
 import { LibraryScreen } from '../src/screens/LibraryScreen';
 import { getAudioDuration } from '../src/services/audioMetadata';
+import * as mediaLibrary from '../src/services/mediaLibrary';
 import * as playerController from '../src/services/playerController';
 import {
   addToQueue,
@@ -96,6 +97,15 @@ const tracks: AudioItem[] = ['a', 'b', 'c', 'd'].map(id => ({
   category: 'music',
 }));
 
+function pressScreenText(root: ReactTestRenderer.ReactTestInstance, text: string) {
+  let node = root.findAllByType(Text).find(element => element.props.children === text)?.parent;
+  while (node && typeof node.props.onPress !== 'function') {
+    node = node.parent;
+  }
+  expect(node).toBeDefined();
+  node!.props.onPress();
+}
+
 beforeEach(() => {
   jest.clearAllMocks();
   mockRoute.params.id = 'p';
@@ -104,7 +114,7 @@ beforeEach(() => {
   useRecentStore.setState({ entries: [] });
   useLibraryStore.setState({ positions: {} });
   useLyricsStore.setState({ lyrics: {} });
-  usePlayerStore.setState({ repeat: 'off', shuffle: false });
+  usePlayerStore.setState({ repeat: 'off', shuffle: false, sleepEndsAt: null });
   useUserLibraryStore.setState({ items: tracks });
   usePlaylistStore.setState({
     playlists: [{ id: 'p', name: 'Road trip', itemIds: ['a', 'b', 'c'] }],
@@ -135,6 +145,45 @@ test('library filters by saved category rather than the detected type', async ()
   expect(texts).not.toContain('Ringtones');
   expect(texts).not.toContain('Add audio file from device');
   await ReactTestRenderer.act(() => renderer!.unmount());
+});
+
+test('library sort menu reorders the visible filtered list', async () => {
+  useUserLibraryStore.setState({ items: [
+    { ...tracks[0], title: 'Zulu', category: 'music' },
+    { ...tracks[1], title: 'Alpha', category: 'music' },
+    { ...tracks[2], title: 'Other', category: 'podcast' },
+  ] });
+  let renderer: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(() => { renderer = ReactTestRenderer.create(<LibraryScreen />); });
+  const root = renderer!.root;
+  const header = mockNavigation.setOptions.mock.calls[0][0].headerRight();
+  await ReactTestRenderer.act(() => header.props.onPress());
+  await ReactTestRenderer.act(() => pressScreenText(root, 'Title A–Z'));
+  expect(root.findByType(FlatList).props.data.map((track: AudioItem) => track.title)).toEqual(['Alpha', 'Other', 'Zulu']);
+  await ReactTestRenderer.act(() => pressScreenText(root, 'Music'));
+  expect(root.findByType(FlatList).props.data.map((track: AudioItem) => track.title)).toEqual(['Alpha', 'Zulu']);
+  await ReactTestRenderer.act(() => renderer!.unmount());
+});
+
+test('sleep button opens timer choices and can set or cancel the timer', async () => {
+  const now = jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
+  let renderer: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(() => { renderer = ReactTestRenderer.create(<FullPlayerScreen />); });
+  const root = renderer!.root;
+  const pressButton = (label: string) => {
+    const button = root.findAll(node => node.props.accessibilityLabel === label && typeof node.props.onPress === 'function')[0];
+    expect(button).toBeDefined();
+    button.props.onPress();
+  };
+  await ReactTestRenderer.act(() => pressButton('Sleep timer'));
+  expect(root.findAllByType(Modal).some(modal => modal.props.visible)).toBe(true);
+  await ReactTestRenderer.act(() => pressScreenText(root, '30 min'));
+  expect(usePlayerStore.getState().sleepEndsAt).toBe(1_000_000 + 30 * 60_000);
+  await ReactTestRenderer.act(() => pressButton('Sleep timer active'));
+  await ReactTestRenderer.act(() => pressScreenText(root, 'Off'));
+  expect(usePlayerStore.getState().sleepEndsAt).toBeNull();
+  await ReactTestRenderer.act(() => renderer!.unmount());
+  now.mockRestore();
 });
 
 test('bulk category selection survives filter changes and preserves track data', async () => {
@@ -169,8 +218,8 @@ test('bulk category selection survives filter changes and preserves track data',
   )[0];
   await ReactTestRenderer.act(() => notification.props.onPress());
   expect(useUserLibraryStore.getState().items).toEqual([
-    { ...first, category: 'notification' },
-    { ...second, category: 'notification' },
+    { ...first, category: 'notification', updatedAt: expect.any(Number) },
+    { ...second, category: 'notification', updatedAt: expect.any(Number) },
     third,
   ]);
   expect(useLyricsStore.getState().lyrics.a).toBe('Saved lyrics');
@@ -505,6 +554,54 @@ test('recent cards wrap into three columns within the available width', async ()
   expect(width * 3).toBeLessThanOrEqual(100);
   expect(width * 4).toBeGreaterThan(100);
   expect(columns.every(column => StyleSheet.flatten(column.props.style).width === `${width}%`)).toBe(true);
+  await ReactTestRenderer.act(() => renderer!.unmount());
+});
+
+test('recent track and playlist cards show artwork in playlist order with fallbacks', async () => {
+  const media = { uri: 'content://media/1', fingerprint: 'hash', volume: 'external', modified: 1, label: 'music' as const };
+  const items = [
+    { ...tracks[0], artwork: 'file://cover-a' },
+    { ...tracks[1], media },
+    { ...tracks[2] },
+    { ...tracks[3], artwork: 'file://cover-d' },
+    { ...tracks[0], id: 'e', artwork: 'file://cover-e' },
+  ];
+  const artwork = jest.spyOn(mediaLibrary, 'getEmbeddedArtwork').mockResolvedValue('file://embedded-b');
+  useUserLibraryStore.setState({ items });
+  usePlaylistStore.setState({ playlists: [{ id: 'p', name: 'Road trip', itemIds: ['a', 'b', 'c', 'd', 'e'] }] });
+  useRecentStore.setState({ entries: [{ type: 'playlist', id: 'p' }, { type: 'track', id: 'a' }] });
+  let renderer: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(async () => { renderer = ReactTestRenderer.create(<HomeScreen />); });
+  const root = renderer!.root;
+  const playlist = root.findAll(node => node.props.accessibilityLabel === 'Open playlist Road trip' && typeof node.props.onPress === 'function')[0];
+  const track = root.findAll(node => node.props.accessibilityLabel === 'Play Song a' && typeof node.props.onPress === 'function')[0];
+  expect(playlist.findAllByType(View).filter(node => node.props.testID === 'recent-artwork-tile')).toHaveLength(4);
+  expect(playlist.findAllByType(Image).map(image => image.props.source.uri)).toEqual([
+    'file://cover-a', 'file://embedded-b', 'file://cover-d',
+  ]);
+  expect(track.findByType(Image).props.source.uri).toBe('file://cover-a');
+  expect(playlist.findAllByType(Text).map(node => node.props.children)).toEqual(['Road trip']);
+  await ReactTestRenderer.act(() => track.findByType(Image).props.onError());
+  expect(track.findAllByType(Image)).toHaveLength(0);
+  await ReactTestRenderer.act(() => renderer!.unmount());
+  artwork.mockRestore();
+});
+
+test('short and empty playlists render without inventing cover images', async () => {
+  useUserLibraryStore.setState({ items: [{ ...tracks[0], artwork: 'file://cover-a' }] });
+  usePlaylistStore.setState({ playlists: [
+    { id: 'short', name: 'Short', itemIds: ['a', 'missing'] },
+    { id: 'empty', name: 'Empty', itemIds: [] },
+  ] });
+  useRecentStore.setState({ entries: [{ type: 'playlist', id: 'short' }, { type: 'playlist', id: 'empty' }] });
+  let renderer: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(() => { renderer = ReactTestRenderer.create(<HomeScreen />); });
+  const root = renderer!.root;
+  const short = root.findAll(node => node.props.accessibilityLabel === 'Open playlist Short' && typeof node.props.onPress === 'function')[0];
+  const empty = root.findAll(node => node.props.accessibilityLabel === 'Open playlist Empty' && typeof node.props.onPress === 'function')[0];
+  expect(short.findAllByType(View).filter(node => node.props.testID === 'recent-artwork-tile')).toHaveLength(4);
+  expect(short.findAllByType(Image).map(image => image.props.source.uri)).toEqual(['file://cover-a']);
+  expect(empty.findAllByType(Image)).toHaveLength(0);
   await ReactTestRenderer.act(() => renderer!.unmount());
 });
 

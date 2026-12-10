@@ -1,15 +1,64 @@
-import { StyleSheet, Text, View, FlatList, Pressable } from 'react-native';
+import { useState } from 'react';
+import { StyleSheet, Text, View, FlatList, Pressable, Image } from 'react-native';
 import { useNavigation, type CompositeNavigationProp, type NavigationProp } from '@react-navigation/native';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useLibraryItems } from '../hooks/useLibraryItems';
 import { usePlayAndOpen } from '../hooks/usePlayAndOpen';
+import { useTrackArtwork } from '../hooks/useTrackArtwork';
 import { playItem } from '../services/playerController';
 import { useLibraryStore } from '../store/useLibraryStore';
 import { usePlaylistStore } from '../store/usePlaylistStore';
 import { useRecentStore } from '../store/useRecentStore';
 import { TrackRow } from '../components/TrackRow';
+import { LibraryIcon, PlaylistIcon } from '../components/icons';
 import type { RootStackParamList, TabParamList } from '../navigation/types';
-import { resumesPlayback } from '../types/audio';
+import { resumesPlayback, type AudioItem } from '../types/audio';
 import { colors } from '../theme';
+
+function ArtworkTile({ item }: { item?: AudioItem }) {
+  const artwork = useTrackArtwork(item);
+  const [failedArtwork, setFailedArtwork] = useState<string>();
+
+  return (
+    <View style={styles.artworkTile} testID="recent-artwork-tile">
+      {artwork && artwork !== failedArtwork ? (
+        <Image source={{ uri: artwork }} style={styles.artworkImage}
+          onError={() => setFailedArtwork(artwork)} accessible={false} />
+      ) : (
+        <LibraryIcon size={28} color={colors.textMuted} />
+      )}
+    </View>
+  );
+}
+
+function RecentCardArtwork({ items, playlist }: { items: (AudioItem | undefined)[]; playlist?: boolean }) {
+  return (
+    <>
+      {playlist ? (
+        items.length ? (
+          <View style={styles.collage} testID="playlist-artwork">
+            {Array.from({ length: 4 }, (_, index) => (
+              <View key={index} style={styles.collageCell}>
+                <ArtworkTile item={items[index]} />
+              </View>
+            ))}
+          </View>
+        ) : (
+          <View style={styles.artworkTile}><PlaylistIcon size={36} color={colors.textMuted} /></View>
+        )
+      ) : <ArtworkTile item={items[0]} />}
+      <Svg style={styles.gradient} width="100%" height="65%" pointerEvents="none">
+        <Defs>
+          <LinearGradient id="recent-card-gradient" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor="#000000" stopOpacity="0" />
+            <Stop offset="1" stopColor="#000000" stopOpacity="0.88" />
+          </LinearGradient>
+        </Defs>
+        <Rect width="100%" height="100%" fill="url(#recent-card-gradient)" />
+      </Svg>
+    </>
+  );
+}
 
 export function HomeScreen() {
   const navigation = useNavigation<CompositeNavigationProp<NavigationProp<TabParamList>, NavigationProp<RootStackParamList>>>();
@@ -54,8 +103,8 @@ export function HomeScreen() {
                             params: { id: playlist.id },
                             initial: false,
                           })}>
+                          <RecentCardArtwork playlist items={playlist.itemIds.slice(0, 4).map(id => allItems.find(item => item.id === id))} />
                           <Text style={styles.recentTitle} numberOfLines={2}>{playlist.name}</Text>
-                          <Text style={styles.recentSubtitle}>Playlist</Text>
                         </Pressable>
                       </View>
                     );
@@ -71,8 +120,8 @@ export function HomeScreen() {
                         accessibilityRole="button"
                         accessibilityLabel={`Play ${item.title}`}
                         onPress={() => playAndOpen(() => playItem(item))}>
+                        <RecentCardArtwork items={[item]} />
                         <Text style={styles.recentTitle} numberOfLines={2}>{item.title}</Text>
-                        <Text style={styles.recentSubtitle} numberOfLines={1}>{item.artist}</Text>
                       </Pressable>
                     </View>
                   );
@@ -127,21 +176,45 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
   },
   recentCard: {
-    minHeight: 88,
-    padding: 12,
+    aspectRatio: 1,
     borderRadius: 12,
     backgroundColor: colors.surfaceAlt,
-    justifyContent: 'space-between',
+    overflow: 'hidden',
+    justifyContent: 'flex-end',
+  },
+  artworkTile: {
+    flex: 1,
+    width: '100%',
+    backgroundColor: colors.surfaceAlt,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  artworkImage: {
+    width: '100%',
+    height: '100%',
+  },
+  collage: {
+    flex: 1,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+  },
+  collageCell: {
+    width: '50%',
+    height: '50%',
+  },
+  gradient: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
   },
   recentTitle: {
+    position: 'absolute',
+    left: 8,
+    right: 8,
+    bottom: 8,
     color: colors.text,
     fontSize: 15,
     fontWeight: '600',
-  },
-  recentSubtitle: {
-    color: colors.textMuted,
-    fontSize: 12,
-    marginTop: 8,
   },
   empty: {
     color: colors.textMuted,

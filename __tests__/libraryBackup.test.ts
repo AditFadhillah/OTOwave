@@ -61,11 +61,12 @@ afterAll(() => {
 });
 
 test('backs up metadata and relinks a restored missing track after a scan', async () => {
+  useUserLibraryStore.setState({ items: [{ ...audio, updatedAt: 123456 }] });
   await expect(exportLibraryBackup()).resolves.toBe('exported');
   const json: string = save.mock.calls[0][1];
   const backup: unknown = JSON.parse(json);
   expect(backup).toMatchObject({
-    tracks: [{ id: 'existing', fingerprint: hash, lyrics: 'My lyrics' }],
+    tracks: [{ id: 'existing', fingerprint: hash, lyrics: 'My lyrics', updatedAt: 123456 }],
     playlists: [{ id: 'playlist', itemIds: ['existing'] }],
   });
   expect(json).not.toContain('content://media/1');
@@ -74,7 +75,7 @@ test('backs up metadata and relinks a restored missing track after a scan', asyn
   usePlaylistStore.setState({ playlists: [] });
   read.mockResolvedValueOnce(json);
   await expect(importLibraryBackup()).resolves.toBe('imported');
-  expect(useUserLibraryStore.getState().items[0]).toMatchObject({ id: 'existing', missing: true, fingerprint: hash });
+  expect(useUserLibraryStore.getState().items[0]).toMatchObject({ id: 'existing', missing: true, fingerprint: hash, updatedAt: 123456 });
   expect(useLyricsStore.getState().lyrics.existing).toBe('My lyrics');
   expect(usePlaylistStore.getState().playlists[0].itemIds).toEqual(['existing']);
   const permission = jest.spyOn(PermissionsAndroid, 'request').mockResolvedValue(PermissionsAndroid.RESULTS.GRANTED);
