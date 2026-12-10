@@ -26,6 +26,9 @@ function toTrack(item: AudioItem): Track {
 async function loadAndPlay(item: AudioItem, recent?: RecentEntry): Promise<void> {
   const { rate } = usePlayerStore.getState();
   const currentItem = useUserLibraryStore.getState().items.find(i => i.id === item.id) ?? item;
+  if (currentItem.missing) {
+    throw new Error('This audio file is no longer available.');
+  }
   const { category } = currentItem;
   const resumeAt = category === 'music'
     ? 0
@@ -33,7 +36,7 @@ async function loadAndPlay(item: AudioItem, recent?: RecentEntry): Promise<void>
   const startAt = Math.max(currentItem.startAt ?? 0, resumeAt);
 
   await TrackPlayer.reset();
-  await TrackPlayer.add(toTrack(item));
+  await TrackPlayer.add(toTrack(currentItem));
   await TrackPlayer.setRate(rate);
   await TrackPlayer.skip(0, startAt);
   await TrackPlayer.play();
@@ -85,10 +88,15 @@ function shuffleItems<T>(items: T[]): T[] {
 export async function playNextFromQueue(): Promise<boolean> {
   const repeatPlaylist = usePlayerStore.getState().repeat === 'playlist';
   const { playlist } = useQueueStore.getState();
-  const next = useQueueStore.getState().takeNext(playlist ? false : repeatPlaylist);
-  if (next) {
-    await loadAndPlay(next);
-    return true;
+  let next = useQueueStore.getState().takeNext(playlist ? false : repeatPlaylist);
+  while (next) {
+    const current = useUserLibraryStore.getState().items.find(item => item.id === next?.id);
+    if (!current?.missing) {
+      await loadAndPlay(current ?? next);
+      return true;
+    }
+    useQueueStore.getState().removeById(next.id);
+    next = useQueueStore.getState().takeNext(playlist ? false : repeatPlaylist);
   }
   if (!playlist) {
     return false;
@@ -109,7 +117,7 @@ export async function playNextFromQueue(): Promise<boolean> {
     candidates.push(...order.slice(0, start + 1));
   }
   const nextId = candidates.find(id =>
-    saved.itemIds.includes(id) && available.some(item => item.id === id),
+    saved.itemIds.includes(id) && available.some(item => item.id === id && !item.missing),
   );
   const item = available.find(i => i.id === nextId);
   if (!item) {
@@ -124,7 +132,7 @@ export async function playPlaylistItem(itemId: string): Promise<void> {
   const playlist = useQueueStore.getState().playlist;
   const saved = usePlaylistStore.getState().playlists.find(p => p.id === playlist?.id);
   const item = useUserLibraryStore.getState().items.find(i => i.id === itemId);
-  if (!playlist || !saved?.itemIds.includes(itemId) || !item) {
+  if (!playlist || !saved?.itemIds.includes(itemId) || !item || item.missing) {
     return;
   }
   const order = playlist.order.includes(itemId)
@@ -145,7 +153,7 @@ export async function togglePlayPause(): Promise<void> {
     const playlist = useQueueStore.getState().playlist;
     const saved = usePlaylistStore.getState().playlists.find(p => p.id === playlist?.id);
     const current = useUserLibraryStore.getState().items.find(i => i.id === playlist?.currentId);
-    if (playlist && saved?.itemIds.includes(playlist.currentId) && current) {
+    if (playlist && saved?.itemIds.includes(playlist.currentId) && current && !current.missing) {
       await loadAndPlay(current, { type: 'playlist', id: playlist.id });
       return;
     }
@@ -245,12 +253,12 @@ const RESTART_THRESHOLD_SECONDS = 3;
 export async function skipToPreviousItem(): Promise<void> {
   const { position } = await TrackPlayer.getProgress();
   const library = useUserLibraryStore.getState().items;
-  const hasPrevious = useHistoryStore.getState().ids.slice(1).some(id => library.some(i => i.id === id));
+  const hasPrevious = useHistoryStore.getState().ids.slice(1).some(id => library.some(i => i.id === id && !i.missing));
   if (position > RESTART_THRESHOLD_SECONDS || !hasPrevious) {
     await TrackPlayer.seekTo(0);
     return;
   }
-  const previousId = useHistoryStore.getState().popPrevious(id => library.some(i => i.id === id));
+  const previousId = useHistoryStore.getState().popPrevious(id => library.some(i => i.id === id && !i.missing));
   const item = library.find(i => i.id === previousId);
   if (!item) {
     await TrackPlayer.seekTo(0);

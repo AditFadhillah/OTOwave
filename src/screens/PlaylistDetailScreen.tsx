@@ -48,7 +48,7 @@ export function PlaylistDetailScreen() {
   // Tracks removed from the library are skipped here; the playlist entry is cleaned up on removal.
   const tracks = playlist.itemIds
     .map(id => libraryItems.find(i => i.id === id))
-    .filter((i): i is AudioItem => Boolean(i));
+    .filter((i): i is AudioItem => Boolean(i && !i.missing));
 
   function confirmDelete() {
     setMenuOpen(false);

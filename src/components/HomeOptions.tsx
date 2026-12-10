@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet } from 'react-native';
 import { exportDuvet, importDuvet } from '../services/duvetExport';
+import { exportLibraryBackup, importLibraryBackup } from '../services/libraryBackup';
 import { useUserLibraryStore } from '../store/useUserLibraryStore';
 import { colors } from '../theme';
 import { MoreIcon } from './icons';
@@ -38,12 +39,39 @@ export function HomeOptions() {
     }
   }
 
+  async function handleLibraryBackup(importing: boolean) {
+    setExporting(true);
+    try {
+      const result = importing ? await importLibraryBackup() : await exportLibraryBackup();
+      if (result !== 'cancelled') {
+        Alert.alert(
+          importing ? 'Library backup restored' : 'Library backup saved',
+          importing
+            ? 'Lyrics, track details, and playlists were restored. Refresh phone audio to reconnect missing files.'
+            : 'A JSON snapshot was saved. Audio files are not included.',
+        );
+      }
+    } catch (error) {
+      Alert.alert('Library backup failed', error instanceof Error ? error.message : 'Could not process the backup.');
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  function showLibraryOptions() {
+    Alert.alert('Library backup', 'Choose the parent folder of OTOwave.', [
+      { text: 'Export metadata', onPress: () => handleLibraryBackup(false) },
+      { text: 'Import metadata', onPress: () => handleLibraryBackup(true) },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  }
+
   return (
     <Pressable
       onPress={() => Alert.alert('Home options', 'Choose a parent folder for OTOwave/Audio.', [
         { text: 'Export Duvet', onPress: handleExport },
         { text: 'Import Duvet', onPress: handleImport },
-        { text: 'Cancel', style: 'cancel' },
+        { text: 'Library backup', onPress: showLibraryOptions },
       ])}
       disabled={exporting}
       style={styles.button}

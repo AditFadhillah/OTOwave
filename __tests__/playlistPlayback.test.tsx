@@ -1,6 +1,6 @@
 import React from 'react';
 import ReactTestRenderer from 'react-test-renderer';
-import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
 import Slider from '@react-native-community/slider';
 import TrackPlayer, { Event, useActiveTrack } from 'react-native-track-player';
 import { QueuePanel } from '../src/components/QueuePanel';
@@ -11,6 +11,7 @@ import { PlaylistDetailScreen } from '../src/screens/PlaylistDetailScreen';
 import { FullPlayerScreen } from '../src/screens/FullPlayerScreen';
 import { HomeScreen } from '../src/screens/HomeScreen';
 import { EditItemScreen } from '../src/screens/EditItemScreen';
+import { LibraryScreen } from '../src/screens/LibraryScreen';
 import { getAudioDuration } from '../src/services/audioMetadata';
 import * as playerController from '../src/services/playerController';
 import {
@@ -110,6 +111,32 @@ beforeEach(() => {
   });
 });
 
+test('library filters by detected type while keeping other audio under All types', async () => {
+  const media = { uri: 'content://media/1', fingerprint: 'hash', volume: 'external', modified: 1 };
+  useUserLibraryStore.setState({
+    items: [
+      { ...tracks[0], category: 'podcast', media: { ...media, label: 'music' } },
+      { ...tracks[1], media: { ...media, label: 'ringtone' } },
+    ],
+  });
+  let renderer: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(() => { renderer = ReactTestRenderer.create(<LibraryScreen />); });
+  const root = renderer!.root;
+  expect(root.findByType(FlatList).props.data.map((item: AudioItem) => item.id)).toEqual(['a', 'b']);
+  const music = root.findAllByType(Text).find(node => node.props.children === 'Music');
+  let button = music?.parent;
+  while (button && typeof button.props.onPress !== 'function') {
+    button = button.parent;
+  }
+  expect(button).toBeDefined();
+  await ReactTestRenderer.act(() => button!.props.onPress());
+  expect(root.findByType(FlatList).props.data.map((item: AudioItem) => item.id)).toEqual(['a']);
+  const texts = root.findAllByType(Text).map(node => node.props.children);
+  expect(texts).not.toContain('Ringtones');
+  expect(texts).not.toContain('Add audio file from device');
+  await ReactTestRenderer.act(() => renderer!.unmount());
+});
+
 test('recent history records standalone tracks and playlists without consuming slots for playlist tracks', async () => {
   await playItem(tracks[3]);
   await playPlaylist('p', tracks.slice(0, 3), false);
@@ -124,6 +151,21 @@ test('recent history records standalone tracks and playlists without consuming s
   expect(useRecentStore.getState().entries[0]).toEqual({ type: 'track', id: 'b' });
   await playNextFromQueue();
   expect(useRecentStore.getState().entries[0]).toEqual({ type: 'playlist', id: 'p' });
+});
+
+test('queued playback uses the latest library URI after a file is linked', async () => {
+  addToQueue(tracks[0]);
+  useUserLibraryStore.setState({ items: [{ ...tracks[0], url: 'content://media/1' }, ...tracks.slice(1)] });
+  await playNextFromQueue();
+  expect(TrackPlayer.add).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'a', url: 'content://media/1' }));
+});
+
+test('playlist playback skips missing tracks without removing their saved membership', async () => {
+  await playPlaylist('p', tracks.slice(0, 3), false);
+  useUserLibraryStore.setState({ items: [tracks[0], { ...tracks[1], missing: true }, ...tracks.slice(2)] });
+  await playNextFromQueue();
+  expect(TrackPlayer.add).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'c' }));
+  expect(usePlaylistStore.getState().playlists[0].itemIds).toContain('b');
 });
 
 test('recent history keeps six distinct entries, moves replays to the front, and removes deleted items', async () => {

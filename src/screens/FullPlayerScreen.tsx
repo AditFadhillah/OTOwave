@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Pressable, Text, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, Pressable, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Slider from '@react-native-community/slider';
@@ -8,6 +8,7 @@ import TrackPlayer, {
   useProgress,
 } from 'react-native-track-player';
 import { useLibraryItems } from '../hooks/useLibraryItems';
+import { useTrackArtwork } from '../hooks/useTrackArtwork';
 import { PlaybackControls } from '../components/PlaybackControls';
 import { LyricsView } from '../components/LyricsView';
 import { AddToSheet } from '../components/AddToSheet';
@@ -31,6 +32,8 @@ export function FullPlayerScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const allItems = useLibraryItems();
   const track = useActiveTrack();
+  const item = allItems.find(i => i.id === track?.id);
+  const artwork = useTrackArtwork(item);
   const { position, duration } = useProgress(500);
   const [scrubValue, setScrubValue] = useState<number | null>(null);
   const [speedOpen, setSpeedOpen] = useState(false);
@@ -55,7 +58,6 @@ export function FullPlayerScreen() {
     );
   }
 
-  const item = allItems.find(i => i.id === track.id);
   const shownPosition = scrubValue ?? position;
   const currentChapter = item?.chapters?.find(
     c => shownPosition >= c.startTime && shownPosition < c.endTime,
@@ -75,7 +77,11 @@ export function FullPlayerScreen() {
         </Pressable>
       ) : null}
       <View style={styles.artwork}>
-        <Text style={styles.artworkText}>{(item?.album ?? track.title ?? '?').charAt(0)}</Text>
+        {artwork ? (
+          <Image source={{ uri: artwork }} style={styles.artworkImage} />
+        ) : (
+          <Text style={styles.artworkText}>{(item?.album ?? track.title ?? '?').charAt(0)}</Text>
+        )}
       </View>
 
       <Text style={styles.title} numberOfLines={2}>{track.title}</Text>
@@ -213,6 +219,11 @@ const styles = StyleSheet.create({
     color: colors.accent,
     fontSize: 72,
     fontWeight: '700',
+  },
+  artworkImage: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 16,
   },
   title: {
     color: colors.text,

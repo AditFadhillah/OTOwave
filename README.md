@@ -7,7 +7,7 @@ OTOwave is an offline audio player for Android. It plays audio files stored on t
 | Home | Library | Now playing |
 | :---: | :---: | :---: |
 | <img src="images/homepage.png" alt="Home screen showing recently played audio" width="240"> | <img src="images/librarypage.png" alt="Library screen with local audio and category filters" width="240"> | <img src="images/playerpage.png" alt="Now playing screen with playback controls and sleep timer" width="240"> |
-| Continue listening to recently played audio. | Browse and import audio from your device. | Control playback, speed, repeat, and the sleep timer. |
+| Continue listening to recently played audio. | Browse indexed audio from your device. | Control playback, speed, repeat, and the sleep timer. |
 
 | Queue and playlists | Playlist |
 | :---: | :---: |
@@ -16,7 +16,10 @@ OTOwave is an offline audio player for Android. It plays audio files stored on t
 
 ## Features
 
-- Import local audio files from the device.
+- In Library, use **Refresh phone audio** to scan Android's indexed shared audio after granting audio permission. Files are referenced without copying; existing private imports are linked only after a SHA-256 match and their private copies are retained. The scan reads audio to verify matches and may take time. Inaccessible or ambiguous files are reported without deleting library data.
+- The type filter uses Android's metadata and folder hints to group audio as music, podcasts, audiobooks, recordings, or notifications. Other indexed audio remains visible under All types. These labels do not change the editable playback category; newly discovered files default to Music. Embedded artwork is displayed when available.
+- Tracks missing from a complete scan of a mounted storage volume are hidden, while their IDs, lyrics, and playlist memberships remain saved. Reappearing files can reconnect by fingerprint. Losing permission or encountering unreadable files does not remove entries.
+- Home's **Library backup** options export or restore a JSON snapshot of track metadata, lyrics, and playlists. Refresh before export so files have verified fingerprints. The snapshot does not contain audio or artwork; keep the original files separately and refresh after restoring to reconnect them.
 - Home's options menu can export and import Duvet by Bôa. Select the parent of the `OTOwave` folder for both actions. Export saves the audio under `OTOwave/Audio` and a dated JSON snapshot containing the track details, lyrics, and playlist memberships; import uses the newest snapshot and restores missing playlists with Duvet only. Other tracks and artwork are not backed up.
 - Home shows up to six recently played tracks and playlists. History begins recording after this feature is installed.
 - Play queue with "+" to add tracks. Tapping a track in Home or Library plays it on its own; tapping one in a playlist starts playback from that track.

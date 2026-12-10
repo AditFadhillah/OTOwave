@@ -1,94 +1,82 @@
 import { useMemo, useState } from 'react';
-import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { playItem } from '../services/playerController';
-import { pickLocalAudio } from '../services/localImport';
-import { useUserLibraryStore } from '../store/useUserLibraryStore';
+import { refreshMediaLibrary } from '../services/mediaLibrary';
 import { useLibraryStore } from '../store/useLibraryStore';
 import { useLibraryItems } from '../hooks/useLibraryItems';
 import { usePlayAndOpen } from '../hooks/usePlayAndOpen';
 import { TrackRow } from '../components/TrackRow';
-import type { LibraryFilter, RootStackParamList } from '../navigation/types';
-import type { AudioCategory } from '../types/audio';
+import type { RootStackParamList } from '../navigation/types';
+import type { AudioLabel } from '../types/audio';
 import { colors } from '../theme';
 
-const FILTERS: { value: LibraryFilter; label: string }[] = [
-  { value: 'all', label: 'All' },
+const LABELS: { value: AudioLabel | 'all'; label: string }[] = [
+  { value: 'all', label: 'All types' },
   { value: 'music', label: 'Music' },
   { value: 'podcast', label: 'Podcasts' },
   { value: 'audiobook', label: 'Audiobooks' },
-];
-
-const IMPORT_CATEGORIES: { value: AudioCategory; label: string }[] = [
-  { value: 'music', label: 'Music' },
-  { value: 'podcast', label: 'Podcast' },
-  { value: 'audiobook', label: 'Audiobook' },
+  { value: 'recording', label: 'Recordings' },
+  { value: 'notification', label: 'Notifications' },
 ];
 
 export function LibraryScreen() {
   const playAndOpen = usePlayAndOpen();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const [filter, setFilter] = useState<LibraryFilter>('all');
-  const [importing, setImporting] = useState(false);
-  const [importError, setImportError] = useState<string | null>(null);
+  const [scanError, setScanError] = useState<string | null>(null);
+  const [label, setLabel] = useState<AudioLabel | 'all'>('all');
+  const [scanning, setScanning] = useState(false);
   const positions = useLibraryStore(s => s.positions);
-  const addUserItems = useUserLibraryStore(s => s.addItems);
   const allItems = useLibraryItems();
 
   const items = useMemo(
-    () =>
-      filter === 'all'
-        ? allItems
-        : allItems.filter(item => item.category === filter),
-    [allItems, filter],
+    () => allItems.filter(item => label === 'all' || (item.media?.label ?? item.category) === label),
+    [allItems, label],
   );
 
-  async function importFile(category: AudioCategory) {
-    setImporting(true);
-    setImportError(null);
+  async function refresh() {
+    setScanning(true);
+    setScanError(null);
     try {
-      const added = await pickLocalAudio(category);
-      if (added && added.length > 0) {
-        addUserItems(added);
+      const result = await refreshMediaLibrary();
+      if (result.failed || result.ambiguous) {
+        Alert.alert(
+          'Refresh needs attention',
+          `${result.failed} file(s) could not be read; ${result.ambiguous} match(es) were ambiguous. Existing data was kept.`,
+        );
+      } else {
+        Alert.alert('Library refreshed', 'Indexed audio was added without copying the original files.');
       }
     } catch (error) {
-      setImportError(error instanceof Error ? error.message : 'Could not import the file.');
+      setScanError(error instanceof Error ? error.message : 'Could not refresh the audio library.');
     } finally {
-      setImporting(false);
+      setScanning(false);
     }
-  }
-
-  function handleAddFile() {
-    Alert.alert('What kind of audio is this?', undefined, [
-      ...IMPORT_CATEGORIES.map(c => ({ text: c.label, onPress: () => importFile(c.value) })),
-      { text: 'Cancel', style: 'cancel' },
-    ]);
   }
 
   return (
     <View style={styles.container}>
-      <View style={styles.filters}>
-        {FILTERS.map(f => (
+      <ScrollView horizontal style={styles.labelScroll} contentContainerStyle={styles.labelFilters} showsHorizontalScrollIndicator={false}>
+        {LABELS.map(option => (
           <Pressable
-            key={f.value}
-            onPress={() => setFilter(f.value)}
-            style={[styles.chip, filter === f.value && styles.chipActive]}>
-            <Text style={[styles.chipText, filter === f.value && styles.chipTextActive]}>
-              {f.label}
-            </Text>
+            key={option.value}
+            onPress={() => setLabel(option.value)}
+            style={[styles.chip, label === option.value && styles.chipActive]}
+            accessibilityRole="button">
+            <Text style={[styles.chipText, label === option.value && styles.chipTextActive]}>{option.label}</Text>
           </Pressable>
         ))}
-      </View>
+      </ScrollView>
       <Pressable
-        onPress={handleAddFile}
-        disabled={importing}
-        style={[styles.addButton, importing && styles.addButtonDisabled]}>
-        <Text style={styles.addButtonText}>
-          {importing ? 'Importing…' : 'Add audio file from device'}
-        </Text>
+        onPress={refresh}
+        disabled={scanning}
+        style={[styles.addButton, scanning && styles.addButtonDisabled]}
+        accessibilityRole="button"
+        accessibilityLabel="Refresh phone audio">
+        <Text style={styles.addButtonText}>{scanning ? 'Scanning audio (this may take a while)…' : 'Refresh phone audio'}</Text>
       </Pressable>
-      {importError ? <Text style={styles.error}>{importError}</Text> : null}
+      {scanError ? <Text style={styles.error}>{scanError}</Text> : null}
       <FlatList
         data={items}
         keyExtractor={item => item.id}
@@ -102,7 +90,7 @@ export function LibraryScreen() {
         )}
         ListEmptyComponent={
           <Text style={styles.empty}>
-            No audio yet. Tap "Add audio file from device" to import a file.
+            {label === 'all' ? 'No audio yet. Tap "Refresh phone audio" to scan indexed files.' : 'No audio found for this type.'}
           </Text>
         }
       />
@@ -117,11 +105,13 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
     paddingTop: 16,
   },
-  filters: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    paddingHorizontal: 16,
+  labelScroll: {
+    flexGrow: 0,
+    flexShrink: 0,
     marginBottom: 8,
+  },
+  labelFilters: {
+    paddingHorizontal: 16,
   },
   chip: {
     paddingHorizontal: 12,

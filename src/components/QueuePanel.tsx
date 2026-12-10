@@ -40,7 +40,7 @@ export function QueuePanel() {
             accessibilityState={{ expanded: playlistExpanded }}>
             <Text style={styles.headerText} numberOfLines={1}>
               {playlist.name} · {playlist.itemIds.filter(id =>
-                libraryItems.some(item => item.id === id),
+                libraryItems.some(item => item.id === id && !item.missing),
               ).length}
             </Text>
             {playlistExpanded ? (
@@ -53,7 +53,7 @@ export function QueuePanel() {
             <ScrollView style={styles.list}>
               {playlist.itemIds.map(id => {
                 const item = libraryItems.find(track => track.id === id);
-                if (!item) {
+                if (!item || item.missing) {
                   return null;
                 }
                 return (

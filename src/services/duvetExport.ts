@@ -5,10 +5,12 @@ import { usePlaylistStore } from '../store/usePlaylistStore';
 import { useUserLibraryStore } from '../store/useUserLibraryStore';
 import type { AudioItem } from '../types/audio';
 
-interface AudioExportModule {
+export interface AudioExportModule {
   exportDuvet: (directory: string, source: string, metadata: string) => Promise<'exported' | 'exists'>;
   readDuvetBackup: (directory: string) => Promise<{ json: string; audioUri: string }>;
   verifyDuvetAudio: (source: string, expectedHash: string) => Promise<void>;
+  saveLibraryBackup: (directory: string, metadata: string) => Promise<void>;
+  readLibraryBackup: (directory: string) => Promise<string>;
 }
 
 interface Backup {
@@ -76,7 +78,7 @@ function matchesDuvet(item: AudioItem): boolean {
   return /\bduvet\b/i.test(item.title) && (!artist || /\bboa\b/i.test(artist));
 }
 
-function getModule(): AudioExportModule {
+export function getBackupModule(): AudioExportModule {
   if (Platform.OS !== 'android') {
     throw new Error('Audio backup is currently available only on Android.');
   }
@@ -87,7 +89,7 @@ function getModule(): AudioExportModule {
   return module;
 }
 
-async function chooseFolder(): Promise<string | null> {
+export async function chooseBackupFolder(): Promise<string | null> {
   try {
     return (await pickDirectory({ requestLongTermAccess: false })).uri;
   } catch (error) {
@@ -99,7 +101,7 @@ async function chooseFolder(): Promise<string | null> {
 }
 
 export async function exportDuvet(items: AudioItem[]): Promise<'exported' | 'exists' | 'cancelled'> {
-  const module = getModule();
+  const module = getBackupModule();
   const matches = items.filter(matchesDuvet);
   if (matches.length === 0) {
     throw new Error('Duvet by Bôa was not found in your library. Check its title and artist.');
@@ -108,7 +110,7 @@ export async function exportDuvet(items: AudioItem[]): Promise<'exported' | 'exi
     throw new Error('More than one matching Duvet track was found. Give the other tracks distinct titles before exporting.');
   }
   const item = matches[0];
-  const directory = await chooseFolder();
+  const directory = await chooseBackupFolder();
   if (!directory) {
     return 'cancelled';
   }
@@ -132,8 +134,8 @@ export async function exportDuvet(items: AudioItem[]): Promise<'exported' | 'exi
 }
 
 export async function importDuvet(): Promise<'imported' | 'cancelled'> {
-  const module = getModule();
-  const directory = await chooseFolder();
+  const module = getBackupModule();
+  const directory = await chooseBackupFolder();
   if (!directory) {
     return 'cancelled';
   }
@@ -162,6 +164,10 @@ export async function importDuvet(): Promise<'imported' | 'cancelled'> {
     ...backup.track,
     id,
     url: copy.localUri,
+    media: undefined,
+    privateUrl: undefined,
+    fingerprint: backup.sha256,
+    missing: false,
   };
   useUserLibraryStore.setState(state => ({
     items: existing

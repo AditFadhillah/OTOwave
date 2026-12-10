@@ -87,7 +87,9 @@ test('backs up and restores the removed track, lyrics, and playlist memberships'
   });
   await expect(duvetExport.importDuvet()).resolves.toBe('imported');
   expect(nativeVerify).toHaveBeenCalledWith('file:///private/restored.mp3', 'a'.repeat(64));
-  expect(useUserLibraryStore.getState().items).toEqual([{ ...duvet, url: 'file:///private/restored.mp3' }]);
+  expect(useUserLibraryStore.getState().items[0]).toMatchObject({
+    ...duvet, url: 'file:///private/restored.mp3', fingerprint: 'a'.repeat(64), missing: false,
+  });
   expect(useLyricsStore.getState().lyrics.duvet).toBe('User-entered lyrics');
   expect(usePlaylistStore.getState().playlists).toEqual([
     { id: 'p1', name: 'Renamed', itemIds: ['other', 'duvet'] },
@@ -111,9 +113,10 @@ test('import merges an existing track without erasing its artwork or other playl
     audioUri: 'content://documents/audio',
   });
   await duvetExport.importDuvet();
-  expect(useUserLibraryStore.getState().items).toEqual([
-    { ...duvet, url: 'file:///private/restored.mp3', artwork: 'file:///cover.jpg' },
-  ]);
+  expect(useUserLibraryStore.getState().items[0]).toMatchObject({
+    ...duvet, url: 'file:///private/restored.mp3', artwork: 'file:///cover.jpg',
+    fingerprint: 'a'.repeat(64), missing: false,
+  });
   expect(useLyricsStore.getState().lyrics.duvet).toBe('Current lyrics');
   expect(usePlaylistStore.getState().playlists[0].itemIds).toEqual(['other', 'duvet']);
 });

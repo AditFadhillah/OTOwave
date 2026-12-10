@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { skipToNextItem, skipToPreviousItem, togglePlayPause } from '../services/playerController';
 import { useLyricsStore } from '../store/useLyricsStore';
 import { useUserLibraryStore } from '../store/useUserLibraryStore';
+import { useTrackArtwork } from '../hooks/useTrackArtwork';
 import { colors } from '../theme';
 import { CloseIcon, MoreIcon, NextIcon, PauseIcon, PlayIcon, PreviousIcon } from './icons';
 
@@ -21,6 +22,8 @@ interface LyricsDraft {
 
 export function LyricsView({ track, onClose }: Props) {
   const lyrics = useLyricsStore(s => (track?.id ? s.lyrics[track.id] : undefined));
+  const item = useUserLibraryStore(s => s.items.find(candidate => candidate.id === track?.id));
+  const artwork = useTrackArtwork(item);
   const setLyrics = useLyricsStore(s => s.setLyrics);
   const { state } = usePlaybackState();
   const insets = useSafeAreaInsets();
@@ -39,7 +42,7 @@ export function LyricsView({ track, onClose }: Props) {
     if (!draft) {
       return;
     }
-    if (!useUserLibraryStore.getState().items.some(item => item.id === draft.id)) {
+    if (!useUserLibraryStore.getState().items.some(candidate => candidate.id === draft.id)) {
       Alert.alert('Cannot save lyrics', 'This track is no longer in your library.');
       return;
     }
@@ -50,8 +53,8 @@ export function LyricsView({ track, onClose }: Props) {
   return (
     <View style={styles.container}>
       <View style={styles.player}>
-        {track?.artwork ? (
-          <Image source={{ uri: track.artwork }} style={styles.artwork} />
+        {artwork || track?.artwork ? (
+          <Image source={{ uri: artwork ?? track?.artwork }} style={styles.artwork} />
         ) : (
           <View style={[styles.artwork, styles.artworkPlaceholder]}>
             <Text style={styles.artworkText}>{(track?.title ?? '?').charAt(0)}</Text>

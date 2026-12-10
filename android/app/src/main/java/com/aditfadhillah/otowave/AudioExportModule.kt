@@ -2,6 +2,7 @@ package com.aditfadhillah.otowave
 
 import android.net.Uri
 import android.provider.DocumentsContract
+import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
@@ -69,6 +70,40 @@ class AudioExportModule(private val context: ReactApplicationContext) :
         promise.resolve(null)
       } catch (error: Exception) {
         promise.reject("IMPORT_FAILED", error.message ?: "Could not verify the restored audio.", error)
+      }
+    }.start()
+  }
+
+  @ReactMethod
+  fun saveLibraryBackup(treeUrl: String, metadata: String, promise: Promise) {
+    Thread {
+      try {
+        val tree = Uri.parse(treeUrl)
+        val root = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+        val folder = directory(tree, root, "OTOwave")
+        val bytes = metadata.toByteArray(Charsets.UTF_8)
+        if (bytes.size > 5_000_000) throw IOException("The library backup is too large.")
+        JSONObject(metadata)
+        writeSnapshot(tree, folder, "Library", bytes)
+        promise.resolve(null)
+      } catch (error: Exception) {
+        promise.reject("BACKUP_FAILED", error.message ?: "Could not save the library backup.", error)
+      }
+    }.start()
+  }
+
+  @ReactMethod
+  fun readLibraryBackup(treeUrl: String, promise: Promise) {
+    Thread {
+      try {
+        val tree = Uri.parse(treeUrl)
+        val root = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+        val folder = findChild(tree, root, "OTOwave")
+          ?: throw IOException("The selected folder does not contain an OTOwave backup.")
+        if (folder.mimeType != DocumentsContract.Document.MIME_TYPE_DIR) throw IOException("OTOwave is not a folder.")
+        promise.resolve(readSnapshot(latestSnapshot(tree, folder.uri, "Library"), 5_000_000))
+      } catch (error: Exception) {
+        promise.reject("BACKUP_FAILED", error.message ?: "Could not read the library backup.", error)
       }
     }.start()
   }
@@ -154,7 +189,11 @@ class AudioExportModule(private val context: ReactApplicationContext) :
     json.put("sha256", hash)
     val bytes = json.toString(2).toByteArray(Charsets.UTF_8)
     if (bytes.size > 1_000_000) throw IOException("The backup data is too large.")
-    val backupName = "Duvet-backup-${System.currentTimeMillis()}-${UUID.randomUUID()}.json"
+    writeSnapshot(tree, appFolder, "Duvet", bytes)
+  }
+
+  private fun writeSnapshot(tree: Uri, appFolder: Uri, prefix: String, bytes: ByteArray) {
+    val backupName = "$prefix-backup-${System.currentTimeMillis()}-${UUID.randomUUID()}.json"
     val output = DocumentsContract.createDocument(resolver, appFolder, "application/json", backupName)
       ?: throw IOException("Could not create the backup JSON.")
     try {
@@ -170,15 +209,61 @@ class AudioExportModule(private val context: ReactApplicationContext) :
     }
   }
 
+  private fun latestSnapshot(tree: Uri, folder: Uri, prefix: String): Uri {
+    val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getDocumentId(folder))
+    val projection = arrayOf(
+      DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+      DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+      DocumentsContract.Document.COLUMN_MIME_TYPE,
+    )
+    val cursor = resolver.query(children, projection, null, null, null)
+      ?: throw IOException("Could not read the OTOwave folder.")
+    var latestName = ""
+    var latest: Uri? = null
+    val pattern = Regex("${Regex.escape(prefix)}-backup-[0-9]{13}-[0-9a-f-]{36}\\.json")
+    cursor.use {
+      while (it.moveToNext()) {
+        val name = it.getString(1) ?: continue
+        if (name.matches(pattern) && it.getString(2) != DocumentsContract.Document.MIME_TYPE_DIR && name > latestName) {
+          latestName = name
+          latest = DocumentsContract.buildDocumentUriUsingTree(tree, it.getString(0))
+        }
+      }
+    }
+    return latest ?: throw IOException("No $prefix backup JSON was found in the OTOwave folder.")
+  }
+
+  private fun readSnapshot(uri: Uri, limit: Int): String {
+    val bytes = ByteArrayOutputStream()
+    val stream = resolver.openInputStream(uri) ?: throw IOException("Could not open the backup JSON.")
+    stream.use { input ->
+      val buffer = ByteArray(8192)
+      while (true) {
+        val count = input.read(buffer)
+        if (count < 0) break
+        if (bytes.size() + count > limit) throw IOException("The backup JSON is too large.")
+        bytes.write(buffer, 0, count)
+      }
+    }
+    return bytes.toString("UTF-8")
+  }
+
   private fun export(treeUrl: String, sourceUrl: String, metadata: String): String {
     val tree = Uri.parse(treeUrl)
     val source = Uri.parse(sourceUrl)
     if (source.scheme != "file" && source.scheme != "content") {
       throw IOException("The track is not a local audio file.")
     }
-    val extension = source.lastPathSegment?.substringAfterLast('.', "")
+    val sourceName = if (source.scheme == "content") {
+      resolver.query(source, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+        if (it.moveToFirst()) it.getString(0) else null
+      }
+    } else source.lastPathSegment
+    val extension = sourceName?.substringAfterLast('.', "")
       ?.lowercase()
       ?.takeIf { it.matches(Regex("[a-z0-9]{1,10}")) }
+      ?: resolver.getType(source)?.let { MimeTypeMap.getSingleton().getExtensionFromMimeType(it) }
+        ?.lowercase()?.takeIf { it.matches(Regex("[a-z0-9]{1,10}")) }
       ?: throw IOException("The audio file has no usable file extension.")
     val filename = "Duvet - Boa.$extension"
     val mimeType = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
@@ -235,41 +320,7 @@ class AudioExportModule(private val context: ReactApplicationContext) :
     if (appFolder.mimeType != DocumentsContract.Document.MIME_TYPE_DIR) {
       throw IOException("OTOwave is not a folder.")
     }
-    val children = DocumentsContract.buildChildDocumentsUriUsingTree(
-      tree, DocumentsContract.getDocumentId(appFolder.uri),
-    )
-    val projection = arrayOf(
-      DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-      DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-      DocumentsContract.Document.COLUMN_MIME_TYPE,
-    )
-    val cursor = resolver.query(children, projection, null, null, null)
-      ?: throw IOException("Could not read the OTOwave folder.")
-    var latestName = ""
-    var latest: Uri? = null
-    cursor.use {
-      while (it.moveToNext()) {
-        val name = it.getString(1) ?: continue
-        if (name.matches(Regex("Duvet-backup-[0-9]{13}-[0-9a-f-]{36}\\.json")) &&
-          it.getString(2) != DocumentsContract.Document.MIME_TYPE_DIR && name > latestName) {
-          latestName = name
-          latest = DocumentsContract.buildDocumentUriUsingTree(tree, it.getString(0))
-        }
-      }
-    }
-    val backup = latest ?: throw IOException("No Duvet backup JSON was found in the OTOwave folder.")
-    val bytes = ByteArrayOutputStream()
-    val stream = resolver.openInputStream(backup) ?: throw IOException("Could not open the backup JSON.")
-    stream.use { input ->
-      val buffer = ByteArray(8192)
-      while (true) {
-        val count = input.read(buffer)
-        if (count < 0) break
-        if (bytes.size() + count > 1_000_000) throw IOException("The backup JSON is too large.")
-        bytes.write(buffer, 0, count)
-      }
-    }
-    val text = bytes.toString("UTF-8")
+    val text = readSnapshot(latestSnapshot(tree, appFolder.uri, "Duvet"), 1_000_000)
     val json = JSONObject(text)
     val filename = json.optString("audioFile")
     val expectedHash = json.optString("sha256")
