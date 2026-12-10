@@ -108,7 +108,7 @@ export function PlaylistDetailScreen() {
         keyExtractor={i => i.id}
         ListEmptyComponent={
           <Text style={styles.empty}>
-            No tracks yet. Use the + button on a track in Home or Library to add it here.
+            No tracks yet. Use a track's options menu in Home or Library to add it here.
           </Text>
         }
         renderItem={({ item }) => (

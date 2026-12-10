@@ -103,6 +103,21 @@ test('restoring merges playlists and lyrics onto a previously scanned matching f
   });
 });
 
+test('new categories survive metadata backup and relinking', async () => {
+  useUserLibraryStore.setState({ items: [{ ...audio, category: 'notification' }] });
+  await exportLibraryBackup();
+  const json: string = save.mock.calls[0][1];
+  useUserLibraryStore.setState({ items: [] });
+  read.mockResolvedValueOnce(json);
+  await importLibraryBackup();
+  expect(useUserLibraryStore.getState().items[0].category).toBe('notification');
+  const permission = jest.spyOn(PermissionsAndroid, 'request').mockResolvedValue(PermissionsAndroid.RESULTS.GRANTED);
+  nativeScan.mockResolvedValueOnce({ tracks: [scanned], privateHashes: {}, failed: [], volumes: ['external_primary'] });
+  await refreshMediaLibrary();
+  expect(useUserLibraryStore.getState().items[0].category).toBe('notification');
+  permission.mockRestore();
+});
+
 test('rejects unverified or malformed data without modifying the library', async () => {
   useUserLibraryStore.setState({ items: [{ ...audio, fingerprint: undefined }] });
   await expect(exportLibraryBackup()).rejects.toThrow('Refresh');

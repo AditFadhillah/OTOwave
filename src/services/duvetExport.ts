@@ -4,6 +4,7 @@ import { useLyricsStore } from '../store/useLyricsStore';
 import { usePlaylistStore } from '../store/usePlaylistStore';
 import { useUserLibraryStore } from '../store/useUserLibraryStore';
 import type { AudioItem } from '../types/audio';
+import { isAudioCategory } from '../types/audio';
 
 export interface AudioExportModule {
   exportDuvet: (directory: string, source: string, metadata: string) => Promise<'exported' | 'exists'>;
@@ -39,7 +40,7 @@ function parseBackup(text: string): Backup {
       ['__proto__', 'prototype', 'constructor'].includes(track.id) ||
       typeof track.title !== 'string' || !track.title.trim() ||
       typeof track.artist !== 'string' ||
-      (track.category !== 'music' && track.category !== 'podcast' && track.category !== 'audiobook') ||
+      !isAudioCategory(track.category) ||
       typeof track.duration !== 'number' || !Number.isFinite(track.duration) || track.duration < 0 ||
       (track.album !== undefined && typeof track.album !== 'string') ||
       (track.startAt !== undefined && (typeof track.startAt !== 'number' ||

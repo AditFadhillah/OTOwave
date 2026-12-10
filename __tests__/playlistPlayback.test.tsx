@@ -111,7 +111,7 @@ beforeEach(() => {
   });
 });
 
-test('library filters by detected type while keeping other audio under All types', async () => {
+test('library filters by saved category rather than the detected type', async () => {
   const media = { uri: 'content://media/1', fingerprint: 'hash', volume: 'external', modified: 1 };
   useUserLibraryStore.setState({
     items: [
@@ -130,11 +130,48 @@ test('library filters by detected type while keeping other audio under All types
   }
   expect(button).toBeDefined();
   await ReactTestRenderer.act(() => button!.props.onPress());
-  expect(root.findByType(FlatList).props.data.map((item: AudioItem) => item.id)).toEqual(['a']);
+  expect(root.findByType(FlatList).props.data.map((item: AudioItem) => item.id)).toEqual(['b']);
   const texts = root.findAllByType(Text).map(node => node.props.children);
   expect(texts).not.toContain('Ringtones');
   expect(texts).not.toContain('Add audio file from device');
   await ReactTestRenderer.act(() => renderer!.unmount());
+});
+
+test('track options combine editing, queue and playlist actions', async () => {
+  const onEdit = jest.fn();
+  const queue = jest.spyOn(playerController, 'addToQueueOrPlay').mockResolvedValue();
+  let renderer: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(() => {
+    renderer = ReactTestRenderer.create(<TrackRow item={tracks[0]} onPress={() => {}} onEdit={onEdit} />);
+  });
+  const root = renderer!.root;
+  const options = root.findAll(node =>
+    node.props.accessibilityLabel === 'Options for Song a' && typeof node.props.onPress === 'function',
+  )[0];
+  await ReactTestRenderer.act(() => options.props.onPress());
+  expect(root.findAllByType(Text).map(node => node.props.children)).toContain('Add to queue');
+  const add = root.findAllByType(Text).find(node => node.props.children === 'Add to queue');
+  let addButton = add?.parent;
+  while (addButton && typeof addButton.props.onPress !== 'function') {
+    addButton = addButton.parent;
+  }
+  await ReactTestRenderer.act(() => addButton!.props.onPress());
+  expect(queue).toHaveBeenCalledWith(tracks[0]);
+  await ReactTestRenderer.act(() => options.props.onPress());
+  const playlist = root.findAllByType(Text).find(node => node.props.children === 'Road trip');
+  let playlistButton = playlist?.parent;
+  while (playlistButton && typeof playlistButton.props.onPress !== 'function') {
+    playlistButton = playlistButton.parent;
+  }
+  await ReactTestRenderer.act(() => playlistButton!.props.onPress());
+  expect(usePlaylistStore.getState().playlists[0].itemIds).not.toContain('a');
+  const edit = root.findAll(node =>
+    node.props.accessibilityLabel === 'Edit track' && typeof node.props.onPress === 'function',
+  )[0];
+  await ReactTestRenderer.act(() => edit.props.onPress());
+  expect(onEdit).toHaveBeenCalledTimes(1);
+  await ReactTestRenderer.act(() => renderer!.unmount());
+  queue.mockRestore();
 });
 
 test('recent history records standalone tracks and playlists without consuming slots for playlist tracks', async () => {
@@ -445,6 +482,32 @@ test('edit audio saves a chosen start time without changing playback immediately
   await ReactTestRenderer.act(() => renderer!.unmount());
 });
 
+test('editing a category changes filtering and new types do not resume old positions', async () => {
+  mockRoute.params.id = 'a';
+  useLibraryStore.setState({ positions: { a: 42 } });
+  let renderer: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(async () => { renderer = ReactTestRenderer.create(<EditItemScreen />); });
+  const pressText = (text: string) => {
+    let node = renderer!.root.findAllByType(Text).find(element => element.props.children === text)?.parent;
+    while (node && typeof node.props.onPress !== 'function') {
+      node = node.parent;
+    }
+    expect(node).toBeDefined();
+    node!.props.onPress();
+  };
+  await ReactTestRenderer.act(() => pressText('Notification'));
+  await ReactTestRenderer.act(() => pressText('Save'));
+  expect(useUserLibraryStore.getState().items[0].category).toBe('notification');
+  await ReactTestRenderer.act(() => renderer!.unmount());
+  await playItem(tracks[0]);
+  expect(TrackPlayer.skip).toHaveBeenLastCalledWith(0, 0);
+
+  await ReactTestRenderer.act(() => { renderer = ReactTestRenderer.create(<LibraryScreen />); });
+  await ReactTestRenderer.act(() => pressText('Notifications'));
+  expect(renderer!.root.findByType(FlatList).props.data.map((item: AudioItem) => item.id)).toEqual(['a']);
+  await ReactTestRenderer.act(() => renderer!.unmount());
+});
+
 test('duration errors are visible and do not erase a saved start time', async () => {
   mockRoute.params.id = 'a';
   useUserLibraryStore.setState({ items: [{ ...tracks[0], startAt: 25 }] });
@@ -490,6 +553,11 @@ test('position saving ignores music but continues for podcasts', async () => {
   await ReactTestRenderer.act(async () => {
     renderer = ReactTestRenderer.create(<Monitor />);
   });
+  expect(useLibraryStore.getState().positions.a).toBeUndefined();
+  await ReactTestRenderer.act(() => renderer!.unmount());
+
+  useUserLibraryStore.setState({ items: [{ ...tracks[0], category: 'notification' }] });
+  await ReactTestRenderer.act(async () => { renderer = ReactTestRenderer.create(<Monitor />); });
   expect(useLibraryStore.getState().positions.a).toBeUndefined();
   await ReactTestRenderer.act(() => renderer!.unmount());
 
@@ -678,7 +746,7 @@ test('now playing options can edit and add the current track to a playlist', asy
   await ReactTestRenderer.act(() => playlistButton!.props.onPress());
   expect(usePlaylistStore.getState().playlists[0].itemIds).toContain('a');
 
-  const edit = root.findAllByType(Text).find(node => node.props.children === 'Edit track');
+  const edit = root.findAllByType(Text).find(node => node.props.children === 'Edit');
   let editButton = edit?.parent;
   while (editButton && typeof editButton.props.onPress !== 'function') {
     editButton = editButton.parent;

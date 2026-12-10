@@ -1,5 +1,14 @@
-export type AudioCategory = 'music' | 'podcast' | 'audiobook';
-export type AudioLabel = 'music' | 'podcast' | 'audiobook' | 'ringtone' | 'alarm' | 'notification' | 'recording' | 'other';
+export const AUDIO_CATEGORIES = ['music', 'podcast', 'audiobook', 'ringtone', 'alarm', 'notification', 'recording', 'other'] as const;
+export type AudioCategory = typeof AUDIO_CATEGORIES[number];
+export type AudioLabel = AudioCategory;
+
+export function isAudioCategory(value: unknown): value is AudioCategory {
+  return typeof value === 'string' && AUDIO_CATEGORIES.some(category => category === value);
+}
+
+export function resumesPlayback(category: AudioCategory): boolean {
+  return category === 'podcast' || category === 'audiobook';
+}
 
 export interface MediaSource {
   uri: string;

@@ -1,5 +1,5 @@
 import { StyleSheet, Text, View, FlatList, Pressable } from 'react-native';
-import { useNavigation, type NavigationProp } from '@react-navigation/native';
+import { useNavigation, type CompositeNavigationProp, type NavigationProp } from '@react-navigation/native';
 import { useLibraryItems } from '../hooks/useLibraryItems';
 import { usePlayAndOpen } from '../hooks/usePlayAndOpen';
 import { playItem } from '../services/playerController';
@@ -7,11 +7,12 @@ import { useLibraryStore } from '../store/useLibraryStore';
 import { usePlaylistStore } from '../store/usePlaylistStore';
 import { useRecentStore } from '../store/useRecentStore';
 import { TrackRow } from '../components/TrackRow';
-import type { TabParamList } from '../navigation/types';
+import type { RootStackParamList, TabParamList } from '../navigation/types';
+import { resumesPlayback } from '../types/audio';
 import { colors } from '../theme';
 
 export function HomeScreen() {
-  const navigation = useNavigation<NavigationProp<TabParamList>>();
+  const navigation = useNavigation<CompositeNavigationProp<NavigationProp<TabParamList>, NavigationProp<RootStackParamList>>>();
   const playAndOpen = usePlayAndOpen();
   const positions = useLibraryStore(s => s.positions);
   const entries = useRecentStore(s => s.entries);
@@ -23,7 +24,7 @@ export function HomeScreen() {
       : playlists.some(playlist => playlist.id === entry.id),
   );
   const inProgress = allItems.filter(
-    item => item.category !== 'music' && (positions[item.id] ?? 0) > 0,
+    item => resumesPlayback(item.category) && (positions[item.id] ?? 0) > 0,
   );
 
   return (
@@ -88,6 +89,7 @@ export function HomeScreen() {
             item={item}
             resumeAt={positions[item.id]}
             onPress={() => playAndOpen(() => playItem(item))}
+            onEdit={() => navigation.navigate('EditItem', { id: item.id })}
           />
         )}
         ListEmptyComponent={

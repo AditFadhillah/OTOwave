@@ -2,6 +2,7 @@ import { useCallback, useEffect } from 'react';
 import TrackPlayer, { State, usePlaybackState } from 'react-native-track-player';
 import { useLibraryStore } from '../store/useLibraryStore';
 import { useUserLibraryStore } from '../store/useUserLibraryStore';
+import { resumesPlayback } from '../types/audio';
 
 const SAVE_INTERVAL_MS = 5000;
 
@@ -16,7 +17,7 @@ export function usePersistPosition(): void {
       return;
     }
     const item = useUserLibraryStore.getState().items.find(i => i.id === track.id);
-    if (!item || item.category === 'music') {
+    if (!item || !resumesPlayback(item.category)) {
       return;
     }
     const { position, duration } = await TrackPlayer.getProgress();

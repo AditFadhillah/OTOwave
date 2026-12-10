@@ -121,6 +121,19 @@ test('import merges an existing track without erasing its artwork or other playl
   expect(usePlaylistStore.getState().playlists[0].itemIds).toEqual(['other', 'duvet']);
 });
 
+test('Duvet backup accepts a new category', async () => {
+  nativeRead.mockResolvedValueOnce({
+    json: JSON.stringify({
+      version: 1, audioFile: 'Duvet - Boa.mp3', sha256: 'a'.repeat(64),
+      track: { id: 'duvet', title: 'Duvet', artist: 'Bôa', duration: 0, category: 'notification' },
+      lyrics: null, playlists: [],
+    }),
+    audioUri: 'content://documents/audio',
+  });
+  await duvetExport.importDuvet();
+  expect(useUserLibraryStore.getState().items[0].category).toBe('notification');
+});
+
 test('invalid backups and failed audio copies do not modify the library', async () => {
   nativeRead.mockResolvedValueOnce({ json: '{"version":2}', audioUri: 'content://documents/audio' });
   await expect(duvetExport.importDuvet()).rejects.toThrow('invalid or unsupported');

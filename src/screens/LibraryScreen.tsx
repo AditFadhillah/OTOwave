@@ -31,7 +31,7 @@ export function LibraryScreen() {
   const allItems = useLibraryItems();
 
   const items = useMemo(
-    () => allItems.filter(item => label === 'all' || (item.media?.label ?? item.category) === label),
+    () => allItems.filter(item => label === 'all' || item.category === label),
     [allItems, label],
   );
 

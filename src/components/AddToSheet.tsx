@@ -11,7 +11,6 @@ interface Props {
   onEdit?: () => void;
 }
 
-// Opened by the + button on a track row. Playlist rows toggle membership.
 export function AddToSheet({ item, onClose, onEdit }: Props) {
   const playlists = usePlaylistStore(s => s.playlists);
   const addItem = usePlaylistStore(s => s.addItem);
@@ -21,15 +20,14 @@ export function AddToSheet({ item, onClose, onEdit }: Props) {
     <Modal visible={item !== null} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} />
       <View style={styles.sheet}>
-        <Text style={styles.heading} numberOfLines={1}>
-          {item?.title}
-        </Text>
-
-        {onEdit ? (
-          <Pressable style={styles.option} onPress={onEdit} accessibilityRole="button">
-            <Text style={styles.optionText}>Edit track</Text>
-          </Pressable>
-        ) : null}
+        <View style={styles.header}>
+          <Text style={styles.heading} numberOfLines={1}>{item?.title}</Text>
+          {onEdit ? (
+            <Pressable onPress={onEdit} accessibilityRole="button" accessibilityLabel="Edit track" hitSlop={8}>
+              <Text style={styles.editText}>Edit</Text>
+            </Pressable>
+          ) : null}
+        </View>
 
         <Pressable
           style={styles.option}
@@ -91,11 +89,21 @@ const styles = StyleSheet.create({
     paddingBottom: 32,
     maxHeight: '70%',
   },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
   heading: {
+    flex: 1,
     color: colors.text,
     fontSize: 16,
     fontWeight: '700',
-    marginBottom: 8,
+  },
+  editText: {
+    color: colors.accent,
+    fontSize: 16,
+    marginLeft: 12,
   },
   section: {
     color: colors.textMuted,

@@ -49,6 +49,14 @@ test('links a verified copy without changing its ID, edits, or private file', ()
   expect(reconcileScan(result.items, scan).items).toHaveLength(1);
 });
 
+test('new tracks use detected categories, unknown files default to music, and rescans preserve edits', () => {
+  const first = reconcileScan([], { ...scan, tracks: [{ ...scanned, label: 'notification' }] }).items;
+  expect(first[0].category).toBe('notification');
+  const edited = [{ ...first[0], category: 'recording' as const }];
+  expect(reconcileScan(edited, scan).items[0].category).toBe('recording');
+  expect(reconcileScan([], { ...scan, tracks: [{ ...scanned, label: 'other' }] }).items[0].category).toBe('music');
+});
+
 test('hides missing files only after a complete scan of their mounted volume and relinks them by fingerprint', () => {
   const linked = reconcileScan([original], scan).items;
   const partial = { ...scan, tracks: [], failed: ['unreadable'] };

@@ -43,7 +43,7 @@ export function PlaylistsScreen() {
         keyExtractor={p => p.id}
         ListEmptyComponent={
           <Text style={styles.empty}>
-            No playlists yet. Create one above, then add tracks with the + button on a track.
+            No playlists yet. Create one above, then add tracks from a track's options menu.
           </Text>
         }
         renderItem={({ item }) => (

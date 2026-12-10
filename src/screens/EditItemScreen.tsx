@@ -17,6 +17,11 @@ const CATEGORIES: { value: AudioCategory; label: string }[] = [
   { value: 'music', label: 'Music' },
   { value: 'podcast', label: 'Podcast' },
   { value: 'audiobook', label: 'Audiobook' },
+  { value: 'recording', label: 'Recording' },
+  { value: 'notification', label: 'Notification' },
+  { value: 'ringtone', label: 'Ringtone' },
+  { value: 'alarm', label: 'Alarm' },
+  { value: 'other', label: 'Other' },
 ];
 
 // Removing only forgets the item in OTOwave; the original file on the phone is never touched.

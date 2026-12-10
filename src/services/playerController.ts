@@ -1,5 +1,6 @@
 import TrackPlayer, { State, type Track } from 'react-native-track-player';
 import { AudioItem } from '../types/audio';
+import { resumesPlayback } from '../types/audio';
 import { useLibraryStore } from '../store/useLibraryStore';
 import { useQueueStore } from '../store/useQueueStore';
 import { usePlayerStore, RepeatSetting } from '../store/usePlayerStore';
@@ -30,9 +31,9 @@ async function loadAndPlay(item: AudioItem, recent?: RecentEntry): Promise<void>
     throw new Error('This audio file is no longer available.');
   }
   const { category } = currentItem;
-  const resumeAt = category === 'music'
-    ? 0
-    : useLibraryStore.getState().positions[item.id] ?? 0;
+  const resumeAt = resumesPlayback(category)
+    ? useLibraryStore.getState().positions[item.id] ?? 0
+    : 0;
   const startAt = Math.max(currentItem.startAt ?? 0, resumeAt);
 
   await TrackPlayer.reset();

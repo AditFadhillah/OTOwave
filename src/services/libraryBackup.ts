@@ -3,6 +3,7 @@ import { useLyricsStore } from '../store/useLyricsStore';
 import { usePlaylistStore, type Playlist } from '../store/usePlaylistStore';
 import { useUserLibraryStore } from '../store/useUserLibraryStore';
 import type { AudioItem, Chapter } from '../types/audio';
+import { isAudioCategory } from '../types/audio';
 
 type SavedTrack = Pick<AudioItem, 'id' | 'title' | 'artist' | 'album' | 'category' | 'duration' | 'startAt' | 'chapters'> & {
   fingerprint: string;
@@ -35,7 +36,7 @@ function parseBackup(text: string): LibraryBackup {
   for (const track of data.tracks) {
     if (!isRecord(track) || !validId(track.id) || typeof track.title !== 'string' ||
         typeof track.artist !== 'string' || (track.album !== undefined && typeof track.album !== 'string') ||
-        (track.category !== 'music' && track.category !== 'podcast' && track.category !== 'audiobook') ||
+        !isAudioCategory(track.category) ||
         typeof track.duration !== 'number' || !Number.isFinite(track.duration) || track.duration < 0 ||
         (track.startAt !== undefined && (typeof track.startAt !== 'number' || !Number.isFinite(track.startAt) || track.startAt < 0)) ||
         typeof track.fingerprint !== 'string' || !/^[a-f0-9]{64}$/.test(track.fingerprint) ||

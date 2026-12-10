@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { AudioItem } from '../types/audio';
+import { resumesPlayback, type AudioItem } from '../types/audio';
 import { colors } from '../theme';
 import { formatTime } from '../utils/formatTime';
 import { AddToSheet } from './AddToSheet';
-import { PlusIcon } from './icons';
+import { MoreIcon } from './icons';
 
 interface Props {
   item: AudioItem;
@@ -32,27 +32,22 @@ export function TrackRow({ item, resumeAt, onPress, onEdit }: Props) {
             </Text>
           ) : null}
         </View>
-        {item.category !== 'music' && resumeAt && resumeAt > 0 ? (
+        {resumesPlayback(item.category) && resumeAt && resumeAt > 0 ? (
           <Text style={styles.resume}>{formatTime(resumeAt)}</Text>
         ) : null}
       </Pressable>
-      {onEdit ? (
-        <Pressable
-          onPress={onEdit}
-          hitSlop={8}
-          style={styles.textButton}
-          accessibilityLabel={`Edit ${item.title}`}>
-          <Text style={styles.textButtonLabel}>Edit</Text>
-        </Pressable>
-      ) : null}
       <Pressable
         onPress={() => setSheetOpen(true)}
         hitSlop={8}
         style={styles.addButton}
-        accessibilityLabel={`Add ${item.title} to queue or playlist`}>
-        <PlusIcon color={colors.textMuted} />
+        accessibilityRole="button"
+        accessibilityLabel={`Options for ${item.title}`}>
+        <MoreIcon color={colors.textMuted} />
       </Pressable>
-      <AddToSheet item={sheetOpen ? item : null} onClose={() => setSheetOpen(false)} />
+      <AddToSheet item={sheetOpen ? item : null} onClose={() => setSheetOpen(false)} onEdit={onEdit ? () => {
+        setSheetOpen(false);
+        onEdit();
+      } : undefined} />
     </View>
   );
 }
@@ -73,15 +68,6 @@ const styles = StyleSheet.create({
   },
   pressed: {
     backgroundColor: colors.surfaceAlt,
-  },
-  textButton: {
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-  },
-  textButtonLabel: {
-    color: colors.accent,
-    fontSize: 13,
-    fontWeight: '600',
   },
   addButton: {
     width: 40,

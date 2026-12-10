@@ -94,7 +94,7 @@ export function reconcileScan(items: AudioItem[], scan: ScanResult): { items: Au
         artist: track.artist,
         album: track.album || undefined,
         duration: track.duration,
-        category: 'music',
+        category: track.label === 'other' ? 'music' : track.label,
         media,
         fingerprint,
       });
