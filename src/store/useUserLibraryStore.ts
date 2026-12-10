@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { mmkvStateStorage } from '../storage/mmkv';
-import { AudioItem } from '../types/audio';
+import type { AudioCategory, AudioItem } from '../types/audio';
 import { useRecentStore } from './useRecentStore';
 import { useLyricsStore } from './useLyricsStore';
 
@@ -11,6 +11,7 @@ interface UserLibraryState {
   items: AudioItem[];
   addItems: (items: AudioItem[]) => void;
   updateItem: (id: string, edits: AudioItemEdits) => void;
+  updateCategories: (ids: string[], category: AudioCategory) => void;
   removeItem: (id: string) => void;
 }
 
@@ -24,6 +25,13 @@ export const useUserLibraryStore = create<UserLibraryState>()(
         set(state => ({
           items: state.items.map(item => (item.id === id ? { ...item, ...edits } : item)),
         })),
+      updateCategories: (ids, category) =>
+        set(state => {
+          const selected = new Set(ids);
+          return {
+            items: state.items.map(item => selected.has(item.id) ? { ...item, category } : item),
+          };
+        }),
       removeItem: id => {
         set(state => ({ items: state.items.filter(item => item.id !== id) }));
         useRecentStore.getState().remove({ type: 'track', id });

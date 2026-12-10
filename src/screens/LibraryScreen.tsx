@@ -1,15 +1,16 @@
-import { useMemo, useState } from 'react';
-import { Alert, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { Alert, FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { playItem } from '../services/playerController';
-import { refreshMediaLibrary } from '../services/mediaLibrary';
 import { useLibraryStore } from '../store/useLibraryStore';
-import { useLibraryItems } from '../hooks/useLibraryItems';
+import { useUserLibraryStore } from '../store/useUserLibraryStore';
+import { usePlaylistStore } from '../store/usePlaylistStore';
 import { usePlayAndOpen } from '../hooks/usePlayAndOpen';
 import { TrackRow } from '../components/TrackRow';
 import type { RootStackParamList } from '../navigation/types';
-import type { AudioLabel } from '../types/audio';
+import { AUDIO_CATEGORY_OPTIONS, type AudioCategory, type AudioLabel } from '../types/audio';
 import { colors } from '../theme';
 
 const LABELS: { value: AudioLabel | 'all'; label: string }[] = [
@@ -24,35 +25,72 @@ const LABELS: { value: AudioLabel | 'all'; label: string }[] = [
 export function LibraryScreen() {
   const playAndOpen = usePlayAndOpen();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const [scanError, setScanError] = useState<string | null>(null);
+  const insets = useSafeAreaInsets();
   const [label, setLabel] = useState<AudioLabel | 'all'>('all');
-  const [scanning, setScanning] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [selectionMenu, setSelectionMenu] = useState<'category' | 'playlist' | null>(null);
   const positions = useLibraryStore(s => s.positions);
-  const allItems = useLibraryItems();
+  const updateCategories = useUserLibraryStore(s => s.updateCategories);
+  const playlists = usePlaylistStore(s => s.playlists);
+  const addItems = usePlaylistStore(s => s.addItems);
+  const libraryItems = useUserLibraryStore(s => s.items);
+  const allItems = useMemo(() => libraryItems.filter(item => !item.missing), [libraryItems]);
+  const selectionMode = selectedIds.size > 0;
 
   const items = useMemo(
     () => allItems.filter(item => label === 'all' || item.category === label),
     [allItems, label],
   );
 
-  async function refresh() {
-    setScanning(true);
-    setScanError(null);
-    try {
-      const result = await refreshMediaLibrary();
-      if (result.failed || result.ambiguous) {
-        Alert.alert(
-          'Refresh needs attention',
-          `${result.failed} file(s) could not be read; ${result.ambiguous} match(es) were ambiguous. Existing data was kept.`,
-        );
-      } else {
-        Alert.alert('Library refreshed', 'Indexed audio was added without copying the original files.');
-      }
-    } catch (error) {
-      setScanError(error instanceof Error ? error.message : 'Could not refresh the audio library.');
-    } finally {
-      setScanning(false);
+  useEffect(() => {
+    const availableIds = new Set(allItems.map(item => item.id));
+    setSelectedIds(current => {
+      const available = new Set([...current].filter(id => availableIds.has(id)));
+      return available.size === current.size ? current : available;
+    });
+  }, [allItems]);
+
+  useEffect(() => {
+    if (selectedIds.size === 0) {
+      setSelectionMenu(null);
     }
+  }, [selectedIds.size]);
+
+  function toggleSelected(id: string) {
+    setSelectedIds(current => {
+      const next = new Set(current);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  }
+
+  function applyCategory(category: AudioCategory) {
+    updateCategories([...selectedIds], category);
+    setSelectedIds(new Set());
+    setSelectionMenu(null);
+  }
+
+  function addToPlaylist(playlistId: string) {
+    const availableIds = new Set(useUserLibraryStore.getState().items.filter(item => !item.missing).map(item => item.id));
+    const ids = [...selectedIds].filter(id => availableIds.has(id));
+    if (ids.length === 0 || ids.length !== selectedIds.size) {
+      setSelectedIds(new Set(ids));
+      setSelectionMenu(null);
+      Alert.alert('Library changed', 'Some selected tracks are no longer available. Review your selection and try again.');
+      return;
+    }
+    if (!addItems(playlistId, ids)) {
+      setSelectionMenu(null);
+      Alert.alert('Playlist unavailable', 'This playlist no longer exists. Choose another playlist.');
+      return;
+    }
+    setSelectedIds(new Set());
+    setSelectionMenu(null);
+    Alert.alert('Added to playlist', 'The selected tracks are in the playlist.');
   }
 
   return (
@@ -68,32 +106,75 @@ export function LibraryScreen() {
           </Pressable>
         ))}
       </ScrollView>
-      <Pressable
-        onPress={refresh}
-        disabled={scanning}
-        style={[styles.addButton, scanning && styles.addButtonDisabled]}
-        accessibilityRole="button"
-        accessibilityLabel="Refresh phone audio">
-        <Text style={styles.addButtonText}>{scanning ? 'Scanning audio (this may take a while)…' : 'Refresh phone audio'}</Text>
-      </Pressable>
-      {scanError ? <Text style={styles.error}>{scanError}</Text> : null}
+      {selectionMode ? (
+        <View style={styles.selectionBar}>
+          <Text style={styles.selectionCount}>{`${selectedIds.size} selected`}</Text>
+          <Pressable onPress={() => setSelectedIds(current => new Set([...current, ...items.map(item => item.id)]))} accessibilityRole="button">
+            <Text style={styles.selectionAction}>Select visible</Text>
+          </Pressable>
+          <Pressable onPress={() => setSelectionMenu('category')} accessibilityRole="button">
+            <Text style={styles.selectionAction}>Category</Text>
+          </Pressable>
+          <Pressable onPress={() => setSelectionMenu('playlist')} accessibilityRole="button">
+            <Text style={styles.selectionAction}>Add to playlist</Text>
+          </Pressable>
+          <Pressable onPress={() => setSelectedIds(new Set())} accessibilityRole="button">
+            <Text style={styles.selectionAction}>Cancel</Text>
+          </Pressable>
+        </View>
+      ) : null}
       <FlatList
         data={items}
+        extraData={selectedIds}
         keyExtractor={item => item.id}
         renderItem={({ item }) => (
           <TrackRow
             item={item}
             resumeAt={positions[item.id]}
-            onPress={() => playAndOpen(() => playItem(item))}
+            onPress={() => selectionMode ? toggleSelected(item.id) : playAndOpen(() => playItem(item))}
+            onLongPress={() => setSelectedIds(current => new Set([...current, item.id]))}
+            selectionMode={selectionMode}
+            selected={selectedIds.has(item.id)}
             onEdit={() => navigation.navigate('EditItem', { id: item.id })}
           />
         )}
         ListEmptyComponent={
           <Text style={styles.empty}>
-            {label === 'all' ? 'No audio yet. Tap "Refresh phone audio" to scan indexed files.' : 'No audio found for this type.'}
+            {label === 'all' ? 'No audio yet. Use Home options to refresh phone audio.' : 'No audio found for this type.'}
           </Text>
         }
       />
+      <Modal visible={selectionMenu !== null && selectionMode} transparent animationType="slide" onRequestClose={() => setSelectionMenu(null)}>
+        <Pressable style={styles.backdrop} onPress={() => setSelectionMenu(null)} accessibilityLabel="Close selection options" />
+        <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 24) }]}>
+          <Text style={styles.sheetHeading}>
+            {selectionMenu === 'playlist' ? `Add ${selectedIds.size} track(s) to playlist` : `Change category for ${selectedIds.size} track(s)`}
+          </Text>
+          <ScrollView>
+            {selectionMenu === 'playlist' ? (
+              playlists.length ? playlists.map(playlist => (
+                <Pressable
+                  key={playlist.id}
+                  style={styles.categoryOption}
+                  onPress={() => addToPlaylist(playlist.id)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Add selected tracks to ${playlist.name}`}>
+                  <Text style={styles.categoryText}>{playlist.name}</Text>
+                </Pressable>
+              )) : <Text style={styles.sheetEmpty}>No playlists yet. Create one in the Playlists tab.</Text>
+            ) : AUDIO_CATEGORY_OPTIONS.map(option => (
+                <Pressable
+                  key={option.value}
+                  style={styles.categoryOption}
+                  onPress={() => applyCategory(option.value)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Set category to ${option.label}`}>
+                  <Text style={styles.categoryText}>{option.label}</Text>
+                </Pressable>
+              ))}
+          </ScrollView>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -131,25 +212,52 @@ const styles = StyleSheet.create({
     color: colors.background,
     fontWeight: '700',
   },
-  addButton: {
-    marginHorizontal: 16,
-    marginBottom: 8,
-    paddingVertical: 10,
-    borderRadius: 12,
-    backgroundColor: colors.surfaceAlt,
+  selectionBar: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
-  },
-  addButtonDisabled: {
-    opacity: 0.5,
-  },
-  addButtonText: {
-    color: colors.accent,
-    fontWeight: '600',
-  },
-  error: {
-    color: colors.textMuted,
     paddingHorizontal: 16,
+    paddingBottom: 8,
+  },
+  selectionCount: {
+    color: colors.text,
+    fontWeight: '700',
+    marginRight: 12,
+  },
+  selectionAction: {
+    color: colors.accent,
+    paddingVertical: 8,
+    marginRight: 12,
+  },
+  backdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+  },
+  sheet: {
+    maxHeight: '70%',
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    paddingHorizontal: 16,
+    paddingTop: 16,
+  },
+  sheetHeading: {
+    color: colors.text,
+    fontSize: 16,
+    fontWeight: '700',
     marginBottom: 8,
+  },
+  sheetEmpty: {
+    color: colors.textMuted,
+    fontSize: 14,
+    paddingVertical: 12,
+  },
+  categoryOption: {
+    paddingVertical: 12,
+  },
+  categoryText: {
+    color: colors.text,
+    fontSize: 16,
   },
   empty: {
     color: colors.textMuted,

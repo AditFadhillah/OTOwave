@@ -9,20 +9,9 @@ import { getAudioDuration } from '../services/audioMetadata';
 import { useQueueStore } from '../store/useQueueStore';
 import { usePlaylistStore } from '../store/usePlaylistStore';
 import type { RootStackParamList } from '../navigation/types';
-import type { AudioCategory } from '../types/audio';
+import { AUDIO_CATEGORY_OPTIONS, type AudioCategory } from '../types/audio';
 import { colors } from '../theme';
 import { formatTime } from '../utils/formatTime';
-
-const CATEGORIES: { value: AudioCategory; label: string }[] = [
-  { value: 'music', label: 'Music' },
-  { value: 'podcast', label: 'Podcast' },
-  { value: 'audiobook', label: 'Audiobook' },
-  { value: 'recording', label: 'Recording' },
-  { value: 'notification', label: 'Notification' },
-  { value: 'ringtone', label: 'Ringtone' },
-  { value: 'alarm', label: 'Alarm' },
-  { value: 'other', label: 'Other' },
-];
 
 // Removing only forgets the item in OTOwave; the original file on the phone is never touched.
 export function EditItemScreen() {
@@ -129,7 +118,7 @@ export function EditItemScreen() {
 
       <Text style={styles.label}>Category</Text>
       <View style={styles.chips}>
-        {CATEGORIES.map(c => (
+        {AUDIO_CATEGORY_OPTIONS.map(c => (
           <Pressable
             key={c.value}
             onPress={() => setCategory(c.value)}

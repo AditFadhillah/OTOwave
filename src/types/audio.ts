@@ -1,9 +1,18 @@
-export const AUDIO_CATEGORIES = ['music', 'podcast', 'audiobook', 'ringtone', 'alarm', 'notification', 'recording', 'other'] as const;
-export type AudioCategory = typeof AUDIO_CATEGORIES[number];
+export const AUDIO_CATEGORY_OPTIONS = [
+  { value: 'music', label: 'Music' },
+  { value: 'podcast', label: 'Podcast' },
+  { value: 'audiobook', label: 'Audiobook' },
+  { value: 'recording', label: 'Recording' },
+  { value: 'notification', label: 'Notification' },
+  { value: 'ringtone', label: 'Ringtone' },
+  { value: 'alarm', label: 'Alarm' },
+  { value: 'other', label: 'Other' },
+] as const;
+export type AudioCategory = typeof AUDIO_CATEGORY_OPTIONS[number]['value'];
 export type AudioLabel = AudioCategory;
 
 export function isAudioCategory(value: unknown): value is AudioCategory {
-  return typeof value === 'string' && AUDIO_CATEGORIES.some(category => category === value);
+  return typeof value === 'string' && AUDIO_CATEGORY_OPTIONS.some(category => category.value === value);
 }
 
 export function resumesPlayback(category: AudioCategory): boolean {

@@ -16,13 +16,14 @@ interface PlaylistState {
   renamePlaylist: (id: string, name: string) => void;
   deletePlaylist: (id: string) => void;
   addItem: (playlistId: string, itemId: string) => void;
+  addItems: (playlistId: string, itemIds: string[]) => boolean;
   removeItem: (playlistId: string, itemId: string) => void;
   removeItemEverywhere: (itemId: string) => void;
 }
 
 export const usePlaylistStore = create<PlaylistState>()(
   persist(
-    set => ({
+    (set, get) => ({
       playlists: [],
       createPlaylist: name => {
         const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -37,14 +38,30 @@ export const usePlaylistStore = create<PlaylistState>()(
         set(state => ({ playlists: state.playlists.filter(p => p.id !== id) }));
         useRecentStore.getState().remove({ type: 'playlist', id });
       },
-      addItem: (playlistId, itemId) =>
+      addItem: (playlistId, itemId) => {
+        get().addItems(playlistId, [itemId]);
+      },
+      addItems: (playlistId, itemIds) => {
+        let found = false;
         set(state => ({
-          playlists: state.playlists.map(p =>
-            p.id === playlistId && !p.itemIds.includes(itemId)
-              ? { ...p, itemIds: [...p.itemIds, itemId] }
-              : p,
-          ),
-        })),
+          playlists: state.playlists.map(p => {
+            if (p.id !== playlistId) {
+              return p;
+            }
+            found = true;
+            const existing = new Set(p.itemIds);
+            const added: string[] = [];
+            for (const id of itemIds) {
+              if (!existing.has(id)) {
+                existing.add(id);
+                added.push(id);
+              }
+            }
+            return added.length ? { ...p, itemIds: [...p.itemIds, ...added] } : p;
+          }),
+        }));
+        return found;
+      },
       removeItem: (playlistId, itemId) =>
         set(state => ({
           playlists: state.playlists.map(p =>

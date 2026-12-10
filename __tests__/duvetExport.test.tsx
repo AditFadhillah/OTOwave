@@ -1,9 +1,11 @@
 import React from 'react';
 import ReactTestRenderer from 'react-test-renderer';
-import { Alert, NativeModules, Platform } from 'react-native';
+import { Alert, Modal, NativeModules, Platform, Text } from 'react-native';
 import { isErrorWithCode, keepLocalCopy, pickDirectory } from '@react-native-documents/picker';
 import { HomeOptions } from '../src/components/HomeOptions';
 import * as duvetExport from '../src/services/duvetExport';
+import * as libraryBackup from '../src/services/libraryBackup';
+import * as mediaLibrary from '../src/services/mediaLibrary';
 import { useUserLibraryStore } from '../src/store/useUserLibraryStore';
 import { useLyricsStore } from '../src/store/useLyricsStore';
 import { usePlaylistStore } from '../src/store/usePlaylistStore';
@@ -18,6 +20,10 @@ jest.mock('@react-native-documents/picker', () => ({
 
 jest.mock('../src/storage/mmkv', () => ({
   mmkvStateStorage: { getItem: jest.fn(() => null), setItem: jest.fn(), removeItem: jest.fn() },
+}));
+
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
 const duvet: AudioItem = {
@@ -194,13 +200,80 @@ test('the Home menu starts export and reports failures', async () => {
   await ReactTestRenderer.act(() => {
     renderer!.root.findByProps({ accessibilityLabel: 'Home options' }).props.onPress();
   });
-  const actions = alert.mock.calls[0][2];
-  await ReactTestRenderer.act(async () => {
-    await actions?.find(action => action.text === 'Export Duvet')?.onPress?.();
-  });
+  expect(renderer!.root.findByType(Modal).props.visible).toBe(true);
+  const exportText = renderer!.root.findAllByType(Text).find(node => node.props.children === 'Export Duvet');
+  let action = exportText?.parent;
+  while (action && typeof action.props.onPress !== 'function') {
+    action = action.parent;
+  }
+  await ReactTestRenderer.act(async () => action!.props.onPress());
   expect(exportSpy).toHaveBeenCalledWith([duvet]);
   expect(alert).toHaveBeenLastCalledWith('Export failed', 'Storage unavailable');
   await ReactTestRenderer.act(() => renderer!.unmount());
   exportSpy.mockRestore();
+  alert.mockRestore();
+});
+
+test('Home options opens metadata actions in the bottom sheet', async () => {
+  const backup = jest.spyOn(libraryBackup, 'importLibraryBackup').mockResolvedValue('cancelled');
+  let renderer: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(() => { renderer = ReactTestRenderer.create(<HomeOptions />); });
+  await ReactTestRenderer.act(() => renderer!.root.findByProps({ accessibilityLabel: 'Home options' }).props.onPress());
+  const pressText = async (label: string) => {
+    let node = renderer!.root.findAllByType(Text).find(element => element.props.children === label)?.parent;
+    while (node && typeof node.props.onPress !== 'function') {
+      node = node.parent;
+    }
+    expect(node).toBeDefined();
+    await ReactTestRenderer.act(async () => node!.props.onPress());
+  };
+  await pressText('Library backup');
+  expect(renderer!.root.findByType(Modal).props.visible).toBe(true);
+  await pressText('Import metadata');
+  expect(backup).toHaveBeenCalledTimes(1);
+  expect(renderer!.root.findByType(Modal).props.visible).toBe(false);
+  await ReactTestRenderer.act(() => renderer!.unmount());
+  backup.mockRestore();
+});
+
+test('Home refresh shows progress and reports unreadable files', async () => {
+  let finish!: (result: { failed: number; ambiguous: number }) => void;
+  const refresh = jest.spyOn(mediaLibrary, 'refreshMediaLibrary').mockReturnValue(new Promise(resolve => { finish = resolve; }));
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  let renderer: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(() => { renderer = ReactTestRenderer.create(<HomeOptions />); });
+  await ReactTestRenderer.act(() => renderer!.root.findByProps({ accessibilityLabel: 'Home options' }).props.onPress());
+  const text = renderer!.root.findAllByType(Text).find(node => node.props.children === 'Refresh phone audio');
+  let button = text?.parent;
+  while (button && typeof button.props.onPress !== 'function') {
+    button = button.parent;
+  }
+  await ReactTestRenderer.act(() => { button!.props.onPress(); });
+  expect(refresh).toHaveBeenCalledTimes(1);
+  expect(renderer!.root.findAllByType(Text).map(node => node.props.children)).toContain('Scanning audio (this may take a while)…');
+  expect(button!.props.disabled).toBe(true);
+  await ReactTestRenderer.act(async () => { finish({ failed: 1, ambiguous: 2 }); });
+  expect(alert).toHaveBeenCalledWith('Refresh needs attention', expect.stringContaining('1 file(s)'));
+  expect(renderer!.root.findByType(Modal).props.visible).toBe(false);
+  await ReactTestRenderer.act(() => renderer!.unmount());
+  refresh.mockRestore();
+  alert.mockRestore();
+});
+
+test('Home refresh reports permission failures', async () => {
+  const refresh = jest.spyOn(mediaLibrary, 'refreshMediaLibrary').mockRejectedValue(new Error('Audio permission is required.'));
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  let renderer: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(() => { renderer = ReactTestRenderer.create(<HomeOptions />); });
+  await ReactTestRenderer.act(() => renderer!.root.findByProps({ accessibilityLabel: 'Home options' }).props.onPress());
+  const text = renderer!.root.findAllByType(Text).find(node => node.props.children === 'Refresh phone audio');
+  let button = text?.parent;
+  while (button && typeof button.props.onPress !== 'function') {
+    button = button.parent;
+  }
+  await ReactTestRenderer.act(async () => button!.props.onPress());
+  expect(alert).toHaveBeenCalledWith('Refresh failed', 'Audio permission is required.');
+  await ReactTestRenderer.act(() => renderer!.unmount());
+  refresh.mockRestore();
   alert.mockRestore();
 });

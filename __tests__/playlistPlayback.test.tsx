@@ -137,6 +137,149 @@ test('library filters by saved category rather than the detected type', async ()
   await ReactTestRenderer.act(() => renderer!.unmount());
 });
 
+test('bulk category selection survives filter changes and preserves track data', async () => {
+  const first: AudioItem = { ...tracks[0], category: 'music', startAt: 12 };
+  const second: AudioItem = { ...tracks[1], category: 'recording' };
+  const third: AudioItem = { ...tracks[2], category: 'recording' };
+  useUserLibraryStore.setState({ items: [first, second, third] });
+  useLyricsStore.setState({ lyrics: { a: 'Saved lyrics' } });
+  let renderer: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(() => { renderer = ReactTestRenderer.create(<LibraryScreen />); });
+  const root = renderer!.root;
+  const pressText = (text: string) => {
+    let node = root.findAllByType(Text).find(element => element.props.children === text)?.parent;
+    while (node && typeof node.props.onPress !== 'function') {
+      node = node.parent;
+    }
+    expect(node).toBeDefined();
+    node!.props.onPress();
+  };
+  const row = root.findAllByType(TrackRow)[0];
+  const longPress = row.findAll(node => node !== row && typeof node.props.onLongPress === 'function')[0];
+  expect(longPress).toBeDefined();
+  await ReactTestRenderer.act(() => longPress!.props.onLongPress());
+  expect(root.findAllByType(TrackRow)[0].props.selected).toBe(true);
+  await ReactTestRenderer.act(() => pressText('Recordings'));
+  expect(root.findAllByType(Text).map(node => node.props.children)).toContain('1 selected');
+  await ReactTestRenderer.act(() => root.findAllByType(TrackRow)[0].props.onPress());
+  expect(root.findAllByType(Text).map(node => node.props.children)).toContain('2 selected');
+  await ReactTestRenderer.act(() => pressText('Category'));
+  const notification = root.findAll(node =>
+    node.props.accessibilityLabel === 'Set category to Notification' && typeof node.props.onPress === 'function',
+  )[0];
+  await ReactTestRenderer.act(() => notification.props.onPress());
+  expect(useUserLibraryStore.getState().items).toEqual([
+    { ...first, category: 'notification' },
+    { ...second, category: 'notification' },
+    third,
+  ]);
+  expect(useLyricsStore.getState().lyrics.a).toBe('Saved lyrics');
+  expect(usePlaylistStore.getState().playlists[0].itemIds).toEqual(['a', 'b', 'c']);
+  expect(root.findAllByType(Text).map(node => node.props.children)).not.toContain('2 selected');
+  expect(root.findByType(FlatList).props.data.map((item: AudioItem) => item.id)).toEqual(['c']);
+  await ReactTestRenderer.act(() => renderer!.unmount());
+});
+
+test('select visible adds to the selection and cancel leaves categories unchanged', async () => {
+  useUserLibraryStore.setState({
+    items: [tracks[0], { ...tracks[1], category: 'recording' }, { ...tracks[2], category: 'recording' }],
+  });
+  let renderer: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(() => { renderer = ReactTestRenderer.create(<LibraryScreen />); });
+  const root = renderer!.root;
+  const pressText = (text: string) => {
+    let node = root.findAllByType(Text).find(element => element.props.children === text)?.parent;
+    while (node && typeof node.props.onPress !== 'function') {
+      node = node.parent;
+    }
+    expect(node).toBeDefined();
+    node!.props.onPress();
+  };
+  await ReactTestRenderer.act(() => root.findAllByType(TrackRow)[0].props.onLongPress());
+  await ReactTestRenderer.act(() => pressText('Recordings'));
+  await ReactTestRenderer.act(() => pressText('Select visible'));
+  expect(root.findAllByType(Text).map(node => node.props.children)).toContain('3 selected');
+  await ReactTestRenderer.act(() => pressText('Cancel'));
+  expect(useUserLibraryStore.getState().items.map(item => item.category)).toEqual(['music', 'recording', 'recording']);
+  expect(root.findAllByType(TrackRow).every(row => !row.props.selectionMode)).toBe(true);
+  await ReactTestRenderer.act(() => renderer!.unmount());
+});
+
+test('deselecting the last track exits selection mode without modifying it', async () => {
+  let renderer: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(() => { renderer = ReactTestRenderer.create(<LibraryScreen />); });
+  const root = renderer!.root;
+  await ReactTestRenderer.act(() => root.findAllByType(TrackRow)[0].props.onLongPress());
+  expect(root.findAllByType(TrackRow)[0].props.selectionMode).toBe(true);
+  await ReactTestRenderer.act(() => root.findAllByType(TrackRow)[0].props.onPress());
+  expect(root.findAllByType(TrackRow)[0].props.selectionMode).toBe(false);
+  expect(useUserLibraryStore.getState().items).toEqual(tracks);
+  await ReactTestRenderer.act(() => renderer!.unmount());
+});
+
+test('selected tracks are added to one playlist without duplicates or removing other memberships', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  useUserLibraryStore.setState({
+    items: [tracks[0], { ...tracks[1], category: 'recording' }, tracks[2]],
+  });
+  usePlaylistStore.setState({
+    playlists: [
+      { id: 'target', name: 'Favorites', itemIds: ['b', 'c'] },
+      { id: 'other', name: 'Other', itemIds: ['a'] },
+    ],
+  });
+  let renderer: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(() => { renderer = ReactTestRenderer.create(<LibraryScreen />); });
+  const root = renderer!.root;
+  const pressText = (text: string) => {
+    let node = root.findAllByType(Text).find(element => element.props.children === text)?.parent;
+    while (node && typeof node.props.onPress !== 'function') {
+      node = node.parent;
+    }
+    expect(node).toBeDefined();
+    node!.props.onPress();
+  };
+  await ReactTestRenderer.act(() => root.findAllByType(TrackRow)[0].props.onLongPress());
+  await ReactTestRenderer.act(() => pressText('Recordings'));
+  await ReactTestRenderer.act(() => root.findAllByType(TrackRow)[0].props.onPress());
+  await ReactTestRenderer.act(() => pressText('Add to playlist'));
+  const target = root.findAll(node =>
+    node.props.accessibilityLabel === 'Add selected tracks to Favorites' && typeof node.props.onPress === 'function',
+  )[0];
+  await ReactTestRenderer.act(() => target.props.onPress());
+  expect(usePlaylistStore.getState().playlists).toEqual([
+    { id: 'target', name: 'Favorites', itemIds: ['b', 'c', 'a'] },
+    { id: 'other', name: 'Other', itemIds: ['a'] },
+  ]);
+  expect(alert).toHaveBeenCalledWith('Added to playlist', expect.any(String));
+  expect(root.findAllByType(TrackRow)[0].props.selectionMode).toBe(false);
+  await ReactTestRenderer.act(() => renderer!.unmount());
+  alert.mockRestore();
+});
+
+test('playlist selection can be dismissed when there are no playlists', async () => {
+  usePlaylistStore.setState({ playlists: [] });
+  let renderer: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(() => { renderer = ReactTestRenderer.create(<LibraryScreen />); });
+  const root = renderer!.root;
+  await ReactTestRenderer.act(() => root.findAllByType(TrackRow)[0].props.onLongPress());
+  const text = root.findAllByType(Text).find(node => node.props.children === 'Add to playlist');
+  let button = text?.parent;
+  while (button && typeof button.props.onPress !== 'function') {
+    button = button.parent;
+  }
+  await ReactTestRenderer.act(() => button!.props.onPress());
+  expect(root.findAllByType(Text).map(node => node.props.children))
+    .toContain('No playlists yet. Create one in the Playlists tab.');
+  const close = root.findAll(node =>
+    node.props.accessibilityLabel === 'Close selection options' && typeof node.props.onPress === 'function',
+  )[0];
+  await ReactTestRenderer.act(() => close.props.onPress());
+  expect(root.findAllByType(TrackRow)[0].props.selected).toBe(true);
+  expect(usePlaylistStore.getState().playlists).toEqual([]);
+  await ReactTestRenderer.act(() => renderer!.unmount());
+});
+
 test('track options combine editing, queue and playlist actions', async () => {
   const onEdit = jest.fn();
   const queue = jest.spyOn(playerController, 'addToQueueOrPlay').mockResolvedValue();
