@@ -7,6 +7,7 @@ import {
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { View } from 'react-native';
 import { PlayerDock } from '../components/PlayerDock';
+import { HomeOptions } from '../components/HomeOptions';
 import { HomeIcon, LibraryIcon, PlaylistIcon } from '../components/icons';
 import { EditItemScreen } from '../screens/EditItemScreen';
 import { FullPlayerScreen } from '../screens/FullPlayerScreen';
@@ -24,6 +25,8 @@ const PlaylistStack = createNativeStackNavigator<PlaylistStackParamList>();
 const renderHomeIcon = ({ color, size }: { color: string; size: number }) => (
   <HomeIcon color={color} size={size} />
 );
+
+const renderHomeOptions = () => <HomeOptions />;
 
 const renderLibraryIcon = ({ color, size }: { color: string; size: number }) => (
   <LibraryIcon color={color} size={size} />
@@ -79,6 +82,7 @@ function Tabs() {
         component={HomeScreen}
         options={{
           tabBarIcon: renderHomeIcon,
+          headerRight: renderHomeOptions,
         }}
       />
       <Tab.Screen

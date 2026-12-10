@@ -17,6 +17,7 @@ OTOwave is an offline audio player for Android. It plays audio files stored on t
 ## Features
 
 - Import local audio files from the device.
+- Home's options menu can export and import Duvet by Bôa. Select the parent of the `OTOwave` folder for both actions. Export saves the audio under `OTOwave/Audio` and a dated JSON snapshot containing the track details, lyrics, and playlist memberships; import uses the newest snapshot and restores missing playlists with Duvet only. Other tracks and artwork are not backed up.
 - Home shows up to six recently played tracks and playlists. History begins recording after this feature is installed.
 - Play queue with "+" to add tracks. Tapping a track in Home or Library plays it on its own; tapping one in a playlist starts playback from that track.
 - Playlists. Playing a playlist replaces the queue and shows the complete playlist in a collapsible panel above the player; tracks remain visible after playing. A track can belong to several playlists. Use the playlist options button to rename or delete a playlist.
