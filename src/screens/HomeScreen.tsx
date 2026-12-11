@@ -1,52 +1,22 @@
-import { useState } from 'react';
-import { StyleSheet, Text, View, FlatList, Pressable, Image } from 'react-native';
+import { StyleSheet, Text, View, FlatList, Pressable } from 'react-native';
 import { useNavigation, type CompositeNavigationProp, type NavigationProp } from '@react-navigation/native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useLibraryItems } from '../hooks/useLibraryItems';
 import { usePlayAndOpen } from '../hooks/usePlayAndOpen';
-import { useTrackArtwork } from '../hooks/useTrackArtwork';
 import { playItem } from '../services/playerController';
 import { useLibraryStore } from '../store/useLibraryStore';
 import { usePlaylistStore } from '../store/usePlaylistStore';
 import { useRecentStore } from '../store/useRecentStore';
 import { TrackRow } from '../components/TrackRow';
-import { LibraryIcon, PlaylistIcon } from '../components/icons';
+import { ArtworkTile, PlaylistArtwork } from '../components/PlaylistArtwork';
 import type { RootStackParamList, TabParamList } from '../navigation/types';
 import { resumesPlayback, type AudioItem } from '../types/audio';
 import { colors } from '../theme';
 
-function ArtworkTile({ item }: { item?: AudioItem }) {
-  const artwork = useTrackArtwork(item);
-  const [failedArtwork, setFailedArtwork] = useState<string>();
-
-  return (
-    <View style={styles.artworkTile} testID="recent-artwork-tile">
-      {artwork && artwork !== failedArtwork ? (
-        <Image source={{ uri: artwork }} style={styles.artworkImage}
-          onError={() => setFailedArtwork(artwork)} accessible={false} />
-      ) : (
-        <LibraryIcon size={28} color={colors.textMuted} />
-      )}
-    </View>
-  );
-}
-
 function RecentCardArtwork({ items, playlist }: { items: (AudioItem | undefined)[]; playlist?: boolean }) {
   return (
     <>
-      {playlist ? (
-        items.length ? (
-          <View style={styles.collage} testID="playlist-artwork">
-            {Array.from({ length: 4 }, (_, index) => (
-              <View key={index} style={styles.collageCell}>
-                <ArtworkTile item={items[index]} />
-              </View>
-            ))}
-          </View>
-        ) : (
-          <View style={styles.artworkTile}><PlaylistIcon size={36} color={colors.textMuted} /></View>
-        )
-      ) : <ArtworkTile item={items[0]} />}
+      {playlist ? <PlaylistArtwork items={items} /> : <ArtworkTile item={items[0]} />}
       <Svg style={styles.gradient} width="100%" height="65%" pointerEvents="none">
         <Defs>
           <LinearGradient id="recent-card-gradient" x1="0" y1="0" x2="0" y2="1">
@@ -181,26 +151,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceAlt,
     overflow: 'hidden',
     justifyContent: 'flex-end',
-  },
-  artworkTile: {
-    flex: 1,
-    width: '100%',
-    backgroundColor: colors.surfaceAlt,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  artworkImage: {
-    width: '100%',
-    height: '100%',
-  },
-  collage: {
-    flex: 1,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-  },
-  collageCell: {
-    width: '50%',
-    height: '50%',
   },
   gradient: {
     position: 'absolute',

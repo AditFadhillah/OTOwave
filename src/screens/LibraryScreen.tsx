@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
-import { Alert, FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, FlatList, Keyboard, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,7 +9,7 @@ import { useUserLibraryStore } from '../store/useUserLibraryStore';
 import { usePlaylistStore } from '../store/usePlaylistStore';
 import { usePlayAndOpen } from '../hooks/usePlayAndOpen';
 import { TrackRow } from '../components/TrackRow';
-import { MoreIcon } from '../components/icons';
+import { CloseIcon, MoreIcon, SearchIcon } from '../components/icons';
 import type { RootStackParamList } from '../navigation/types';
 import { AUDIO_CATEGORY_OPTIONS, type AudioCategory, type AudioLabel } from '../types/audio';
 import { colors } from '../theme';
@@ -46,6 +46,8 @@ export function LibraryScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const insets = useSafeAreaInsets();
   const [label, setLabel] = useState<AudioLabel | 'all'>('all');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [query, setQuery] = useState('');
   const [sort, setSort] = useState<LibrarySort>('original');
   const [sortOpen, setSortOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
@@ -59,8 +61,14 @@ export function LibraryScreen() {
   const selectionMode = selectedIds.size > 0;
 
   const items = useMemo(
-    () => sortLibrary(allItems.filter(item => label === 'all' || item.category === label), sort),
-    [allItems, label, sort],
+    () => {
+      const search = query.trim().toLocaleLowerCase();
+      return sortLibrary(allItems.filter(item =>
+        (label === 'all' || item.category === label) &&
+        (!search || [item.title, item.artist, item.album].some(value => value?.toLocaleLowerCase().includes(search))),
+      ), sort);
+    },
+    [allItems, label, sort, query],
   );
 
   useLayoutEffect(() => {
@@ -122,17 +130,42 @@ export function LibraryScreen() {
 
   return (
     <View style={styles.container}>
-      <ScrollView horizontal style={styles.labelScroll} contentContainerStyle={styles.labelFilters} showsHorizontalScrollIndicator={false}>
-        {LABELS.map(option => (
-          <Pressable
-            key={option.value}
-            onPress={() => setLabel(option.value)}
-            style={[styles.chip, label === option.value && styles.chipActive]}
-            accessibilityRole="button">
-            <Text style={[styles.chipText, label === option.value && styles.chipTextActive]}>{option.label}</Text>
+      <View style={styles.filterRow}>
+        {searchOpen ? (
+          <View style={styles.searchField}>
+            <SearchIcon color={colors.textMuted} />
+            <TextInput
+              style={styles.searchInput}
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Search"
+              placeholderTextColor={colors.textMuted}
+              accessibilityLabel="Search library"
+              autoFocus
+            />
+            <Pressable accessibilityRole="button" accessibilityLabel="Close library search"
+              onPress={() => { setQuery(''); setSearchOpen(false); Keyboard.dismiss(); }}>
+              <CloseIcon color={colors.textMuted} />
+            </Pressable>
+          </View>
+        ) : (
+          <Pressable style={styles.searchButton} onPress={() => setSearchOpen(true)}
+            accessibilityRole="button" accessibilityLabel="Open library search">
+            <SearchIcon color={colors.text} />
           </Pressable>
-        ))}
-      </ScrollView>
+        )}
+        <ScrollView horizontal style={styles.labelScroll} contentContainerStyle={styles.labelFilters} showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+          {LABELS.map(option => (
+            <Pressable
+              key={option.value}
+              onPress={() => setLabel(option.value)}
+              style={[styles.chip, label === option.value && styles.chipActive]}
+              accessibilityRole="button">
+              <Text style={[styles.chipText, label === option.value && styles.chipTextActive]}>{option.label}</Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+      </View>
       {selectionMode ? (
         <View style={styles.selectionBar}>
           <Text style={styles.selectionCount}>{`${selectedIds.size} selected`}</Text>
@@ -152,6 +185,7 @@ export function LibraryScreen() {
       ) : null}
       <FlatList
         data={items}
+        keyboardShouldPersistTaps="handled"
         extraData={selectedIds}
         keyExtractor={item => item.id}
         renderItem={({ item }) => (
@@ -167,7 +201,7 @@ export function LibraryScreen() {
         )}
         ListEmptyComponent={
           <Text style={styles.empty}>
-            {label === 'all' ? 'No audio yet. Use Home options to refresh phone audio.' : 'No audio found for this type.'}
+            {query.trim() ? 'No audio matches your search.' : label === 'all' ? 'No audio yet. Use Home options to refresh phone audio.' : 'No audio found for this type.'}
           </Text>
         }
       />
@@ -229,13 +263,44 @@ const styles = StyleSheet.create({
   headerButton: {
     padding: 12,
   },
-  labelScroll: {
-    flexGrow: 0,
-    flexShrink: 0,
+  filterRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    paddingLeft: 16,
     marginBottom: 8,
   },
+  searchButton: {
+    width: 36,
+    height: 32,
+    marginRight: 8,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surfaceAlt,
+  },
+  searchField: {
+    width: '48%',
+    maxWidth: 220,
+    height: 36,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    marginRight: 8,
+    borderRadius: 18,
+    backgroundColor: colors.surfaceAlt,
+  },
+  searchInput: {
+    flex: 1,
+    minWidth: 0,
+    color: colors.text,
+    paddingVertical: 0,
+    paddingHorizontal: 6,
+  },
+  labelScroll: {
+    flex: 1,
+  },
   labelFilters: {
-    paddingHorizontal: 16,
+    paddingRight: 16,
   },
   chip: {
     paddingHorizontal: 12,

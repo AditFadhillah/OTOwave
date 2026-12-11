@@ -167,6 +167,37 @@ test('library sort menu reorders the visible filtered list', async () => {
   await ReactTestRenderer.act(() => renderer!.unmount());
 });
 
+test('library search combines title, artist and album matching with category and sort filters', async () => {
+  useUserLibraryStore.setState({ items: [
+    { ...tracks[0], title: 'Echo', artist: 'First', category: 'music' },
+    { ...tracks[1], title: 'Another', artist: 'ECHO artist', category: 'music' },
+    { ...tracks[2], title: 'Album match', album: 'Echoes', category: 'podcast' },
+    { ...tracks[3], title: 'Hidden', artist: 'Echo', missing: true },
+  ] });
+  let renderer: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(() => { renderer = ReactTestRenderer.create(<LibraryScreen />); });
+  const root = renderer!.root;
+  const pressLabel = (label: string) => {
+    const node = root.findAll(element => element.props.accessibilityLabel === label && typeof element.props.onPress === 'function')[0];
+    expect(node).toBeDefined();
+    node.props.onPress();
+  };
+  await ReactTestRenderer.act(() => pressLabel('Open library search'));
+  await ReactTestRenderer.act(() => root.findByProps({ accessibilityLabel: 'Search library' }).props.onChangeText(' EcHo '));
+  expect(root.findByType(FlatList).props.data.map((item: AudioItem) => item.id)).toEqual(['a', 'b', 'c']);
+  const header = mockNavigation.setOptions.mock.calls[0][0].headerRight();
+  await ReactTestRenderer.act(() => header.props.onPress());
+  await ReactTestRenderer.act(() => pressScreenText(root, 'Title A–Z'));
+  await ReactTestRenderer.act(() => pressScreenText(root, 'Music'));
+  expect(root.findByType(FlatList).props.data.map((item: AudioItem) => item.id)).toEqual(['b', 'a']);
+  await ReactTestRenderer.act(() => root.findByProps({ accessibilityLabel: 'Search library' }).props.onChangeText('not found'));
+  expect(root.findByType(FlatList).props.data).toHaveLength(0);
+  expect(root.findAllByType(Text).map(node => node.props.children)).toContain('No audio matches your search.');
+  await ReactTestRenderer.act(() => pressLabel('Close library search'));
+  expect(root.findByType(FlatList).props.data.map((item: AudioItem) => item.id)).toEqual(['b', 'a']);
+  await ReactTestRenderer.act(() => renderer!.unmount());
+});
+
 test('sleep button opens timer choices and can set or cancel the timer', async () => {
   const now = jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
   let renderer: ReactTestRenderer.ReactTestRenderer;
@@ -604,6 +635,24 @@ test('short and empty playlists render without inventing cover images', async ()
   expect(short.findAllByType(View).filter(node => node.props.testID === 'recent-artwork-tile')).toHaveLength(4);
   expect(short.findAllByType(Image).map(image => image.props.source.uri)).toEqual(['file://cover-a']);
   expect(empty.findAllByType(Image)).toHaveLength(0);
+  await ReactTestRenderer.act(() => renderer!.unmount());
+});
+
+test('playlist list displays the first four track covers and updates when tracks change', async () => {
+  useUserLibraryStore.setState({ items: tracks.map((track, index) => ({ ...track, artwork: `file://cover-${index}` })) });
+  usePlaylistStore.setState({ playlists: [{ id: 'p', name: 'Road trip', itemIds: ['a', 'b', 'c', 'd'] }] });
+  let renderer: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(() => { renderer = ReactTestRenderer.create(<PlaylistsScreen />); });
+  const root = renderer!.root;
+  const row = () => root.findAll(node => node.props.accessibilityLabel === 'Open playlist Road trip' && typeof node.props.onPress === 'function')[0];
+  expect(row().findAllByType(Image).map(image => image.props.source.uri)).toEqual([
+    'file://cover-0', 'file://cover-1', 'file://cover-2', 'file://cover-3',
+  ]);
+  await ReactTestRenderer.act(() => usePlaylistStore.getState().removeItem('p', 'b'));
+  expect(row().findAllByType(Image).map(image => image.props.source.uri)).toEqual([
+    'file://cover-0', 'file://cover-2', 'file://cover-3',
+  ]);
+  expect(row().findAllByType(View).filter(node => node.props.testID === 'recent-artwork-tile')).toHaveLength(4);
   await ReactTestRenderer.act(() => renderer!.unmount());
 });
 

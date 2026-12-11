@@ -72,6 +72,8 @@ The `postinstall` script runs `patch-package` to apply the React Native Track Pl
    $env:Path += ";$env:ANDROID_HOME\platform-tools"
    .\gradlew.bat assembleRelease
 
+   .\gradlew.bat --stop
+
    $deviceSerial = "3B15CW002WB00000"
    adb -s $deviceSerial install -r .\app\build\outputs\apk\release\app-release.apk
    

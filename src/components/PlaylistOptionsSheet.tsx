@@ -99,7 +99,7 @@ const styles = StyleSheet.create({
   input: {
     backgroundColor: colors.surfaceAlt,
     color: colors.text,
-    borderRadius: 10,
+    borderRadius: 24,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 16,

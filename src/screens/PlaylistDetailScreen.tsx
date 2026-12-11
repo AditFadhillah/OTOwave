@@ -114,7 +114,7 @@ const styles = StyleSheet.create({
   button: {
     flex: 1,
     paddingVertical: 12,
-    borderRadius: 12,
+    borderRadius: 24,
     alignItems: 'center',
   },
   primary: {

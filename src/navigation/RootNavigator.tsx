@@ -4,11 +4,12 @@ import {
   BottomTabBar,
   type BottomTabBarProps,
 } from '@react-navigation/bottom-tabs';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { View } from 'react-native';
+import { createNativeStackNavigator, type NativeStackHeaderProps } from '@react-navigation/native-stack';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PlayerDock } from '../components/PlayerDock';
 import { HomeOptions } from '../components/HomeOptions';
-import { HomeIcon, LibraryIcon, PlaylistIcon } from '../components/icons';
+import { BackIcon, HomeIcon, LibraryIcon, PlaylistIcon } from '../components/icons';
 import { EditItemScreen } from '../screens/EditItemScreen';
 import { FullPlayerScreen } from '../screens/FullPlayerScreen';
 import { HomeScreen } from '../screens/HomeScreen';
@@ -45,12 +46,33 @@ function TabBarWithMiniPlayer(props: BottomTabBarProps) {
   );
 }
 
+function PlaylistHeader({ back, navigation, options, route }: NativeStackHeaderProps) {
+  const insets = useSafeAreaInsets();
+  const title = options.title ?? route.name;
+  return (
+    <View style={[styles.playlistHeader, { paddingTop: insets.top }]}>
+      <View style={styles.playlistHeaderContent}>
+        {back ? (
+          <Pressable onPress={() => navigation.goBack()} style={styles.backButton}
+            accessibilityRole="button" accessibilityLabel="Go back">
+            <BackIcon color={colors.text} />
+          </Pressable>
+        ) : null}
+        <Text style={styles.headerTitle} numberOfLines={1} accessibilityRole="header">{title}</Text>
+      </View>
+    </View>
+  );
+}
+
+const renderPlaylistHeader = (props: NativeStackHeaderProps) => <PlaylistHeader {...props} />;
+
 function PlaylistScreens() {
   return (
     <PlaylistStack.Navigator
       screenOptions={{
         headerStyle: { backgroundColor: colors.surface },
         headerTintColor: colors.text,
+        ...(Platform.OS === 'android' ? { header: renderPlaylistHeader } : {}),
       }}>
       <PlaylistStack.Screen
         name="PlaylistList"
@@ -103,6 +125,30 @@ function Tabs() {
       </Tab.Navigator>
   );
 }
+
+const styles = StyleSheet.create({
+  playlistHeader: {
+    backgroundColor: colors.surface,
+  },
+  playlistHeaderContent: {
+    height: 64,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+  },
+  backButton: {
+    width: 40,
+    height: 48,
+    justifyContent: 'center',
+    marginRight: 16,
+  },
+  headerTitle: {
+    flex: 1,
+    color: colors.text,
+    fontSize: 20,
+    fontWeight: '500',
+  },
+});
 
 const navTheme = {
   ...DarkTheme,
